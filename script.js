@@ -466,11 +466,44 @@ const appState = {
   currentCalendarDate: new Date(2026, 7, 20), // August 2026 (matching system date context)
   activeGalleryEventId: null,
   isApiConnected: false,
+  apiStatusKnown: false,
   apiUrl: 'http://localhost:5000/api',
   authToken: sessionStorage.getItem('rit_token') || null,
   rejectEventId: null,
   currentYearFilter: 'All'
 };
+
+const lazyScriptPromises = new Map();
+
+function loadExternalScript(src) {
+  if (lazyScriptPromises.has(src)) return lazyScriptPromises.get(src);
+
+  const promise = new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${src}"]`);
+    if (existing) {
+      existing.dataset.loaded === 'true' ? resolve() : existing.addEventListener('load', resolve, { once: true });
+      existing.addEventListener('error', reject, { once: true });
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    script.onload = () => {
+      script.dataset.loaded = 'true';
+      resolve();
+    };
+    script.onerror = () => reject(new Error(`Failed to load ${src}`));
+    document.head.appendChild(script);
+  });
+
+  lazyScriptPromises.set(src, promise);
+  return promise;
+}
+
+const chartScriptPromise = () => loadExternalScript('https://cdn.jsdelivr.net/npm/chart.js');
+const xlsxScriptPromise = () => loadExternalScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+const jspdfScriptPromise = () => loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
 
 // Global chart references to allow clean destruction and avoid canvas conflicts
 let deptChartInstance = null;
@@ -482,19 +515,11 @@ let trafficChartInstance = null;
 
 function updateBackendStatus(isOnline) {
   appState.isApiConnected = isOnline;
-  const pill = document.getElementById('backend-status-pill');
-  const text = document.getElementById('backend-status-text');
-  if (pill && text) {
-    if (isOnline) {
-      pill.classList.remove('offline');
-      text.innerText = 'MongoDB Connected';
-      pill.title = 'Connected to the MongoDB-backed API';
-    } else {
-      pill.classList.add('offline');
-      text.innerText = 'Standalone Mode';
-      pill.title = 'Offline / LocalStorage Mode (Node backend not detected)';
-    }
-  }
+}
+
+function isLocalStandaloneEnvironment() {
+  return window.location.protocol === 'file:'
+    || ['localhost', '127.0.0.1'].includes(window.location.hostname);
 }
 
 const apiService = {
@@ -536,6 +561,7 @@ const apiService = {
         : null;
       if (res.ok && health && health.status === 'ok' && health.database === 'MongoDB') {
         updateBackendStatus(true);
+        appState.apiStatusKnown = true;
         await this.syncAllFromBackend();
         if (appState.activeView === 'home') loadHomeView();
         return true;
@@ -546,6 +572,7 @@ const apiService = {
       clearTimeout(timeoutId);
     }
     updateBackendStatus(false);
+    appState.apiStatusKnown = true;
     return false;
   },
 
@@ -1152,13 +1179,16 @@ function loadDepartmentView(deptId) {
 
   const deptEvents = events.filter(e => e.department_id === dept.id && e.status === 'Published');
   const bannerBox = document.getElementById('dept-banner-box');
+  const departmentTitle = dept.name.endsWith(`(${dept.code})`)
+    ? dept.name
+    : `${dept.name} (${dept.code})`;
   bannerBox.innerHTML = `
     <div class="dept-header-bg" style="background-image: url('${dept.banner_image}')"></div>
     <div class="dept-header-content">
       <span style="text-transform: uppercase; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.1em; background-color: var(--accent-gold); padding: 0.25rem 0.75rem; border-radius: 50px;">
         RIT Branch Portal
       </span>
-      <h2 style="margin-top: 0.75rem;">${dept.name} (${dept.code})</h2>
+      <h2 style="margin-top: 0.75rem;">${departmentTitle}</h2>
       <p>${dept.description}</p>
     </div>
   `;
@@ -1467,7 +1497,11 @@ function renderDepartmentGallery(deptEvents) {
       const imgs = [];
       if (activeEvent.gallery_images && Array.isArray(activeEvent.gallery_images)) {
         activeEvent.gallery_images.forEach((imgSrc, idx) => {
-          imgs.push({ src: imgSrc, title: `${activeEvent.title} (Photo ${idx + 1})` });
+          imgs.push({
+            src: imgSrc,
+            webpSrc: getOrionWebpGallerySource(imgSrc),
+            title: `${activeEvent.title} (Photo ${idx + 1})`
+          });
         });
       }
 
@@ -1482,10 +1516,13 @@ function renderDepartmentGallery(deptEvents) {
         box.style.cursor = 'zoom-in';
         box.className = 'select-none';
         
-        box.onclick = () => launchLightbox(imgData.src, imgData.title);
+        box.onclick = () => launchLightbox(imgData.src, imgData.title, imgData.webpSrc);
 
         box.innerHTML = `
-          <img src="${imgData.src}" alt="${imgData.title}" style="width: 100%; height: 100%; object-fit: cover;" loading="lazy">
+          <picture style="display: block; width: 100%; height: 100%;">
+            ${imgData.webpSrc ? `<source srcset="${imgData.webpSrc}" type="image/webp">` : ''}
+            <img src="${imgData.src}" alt="${imgData.title}" style="width: 100%; height: 100%; object-fit: cover;" loading="lazy">
+          </picture>
           <div style="position: absolute; bottom: 0; left: 0; width: 100%; padding: 0.5rem; background: linear-gradient(transparent, rgba(0,0,0,0.8)); color: white; font-size: 0.75rem; font-weight: 500;">
             ${imgData.title}
           </div>
@@ -1537,7 +1574,7 @@ function renderDepartmentGallery(deptEvents) {
 
     folderCard.innerHTML = `
       <div style="position: relative; height: 160px; overflow: hidden; background-color: #f1f5f9;">
-        ${coverImage ? `<img src="${coverImage}" alt="${e.title}" style="width: 100%; height: 100%; object-fit: cover;">` : ''}
+        ${coverImage ? `<img src="${coverImage}" alt="${e.title}" style="width: 100%; height: 100%; object-fit: cover;" loading="lazy">` : ''}
         <div style="position: absolute; top: 12px; right: 12px; background-color: rgba(15, 23, 42, 0.85); color: white; padding: 0.25rem 0.6rem; border-radius: 50px; font-size: 0.75rem; font-weight: 600; display: flex; align-items: center; gap: 0.25rem;">
           <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
@@ -1565,7 +1602,13 @@ function renderDepartmentGallery(deptEvents) {
   galleryGrid.appendChild(folderGrid);
 }
 
-function launchLightbox(imgSrc, title) {
+function getOrionWebpGallerySource(src) {
+  return /^assets\/orion\/pic[1-3]\.png$/.test(src)
+    ? src.replace(/\.png$/, '.webp')
+    : null;
+}
+
+function launchLightbox(imgSrc, title, webpSrc = null) {
   // Create dynamic lightbox overlay
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
@@ -1574,7 +1617,10 @@ function launchLightbox(imgSrc, title) {
   
   overlay.innerHTML = `
     <div style="position: relative; max-width: 90%; max-height: 85vh; text-align: center;" onclick="event.stopPropagation()">
-      <img src="${imgSrc}" alt="${title}" style="max-width: 100%; max-height: 75vh; border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);">
+      <picture style="display: block;">
+        ${webpSrc ? `<source srcset="${webpSrc}" type="image/webp">` : ''}
+        <img src="${imgSrc}" alt="${title}" style="max-width: 100%; max-height: 75vh; border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);">
+      </picture>
       <h3 style="color: white; margin-top: 1rem; font-weight: 600; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${title}</h3>
       <button style="position: absolute; top: -2.5rem; right: 0; background: none; border: none; font-size: 1.5rem; color: white; cursor: pointer;" onclick="this.closest('.modal-overlay').remove()">&times;</button>
     </div>
@@ -2015,7 +2061,8 @@ function loadEventDetailsView(eventId) {
   };
 }
 
-function downloadRulebookPDF(event) {
+async function downloadRulebookPDF(event) {
+  await jspdfScriptPromise();
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -2150,7 +2197,8 @@ function downloadICS(event) {
 }
 
 // Generate & download beautiful PDF brochure via jsPDF
-function downloadBrochurePDF(event) {
+async function downloadBrochurePDF(event) {
+  await jspdfScriptPromise();
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -2583,9 +2631,10 @@ document.getElementById('btn-cert-preview').onclick = () => {
   }
 };
 
-document.getElementById('btn-cert-download').onclick = () => {
+document.getElementById('btn-cert-download').onclick = async () => {
   if (!activeCertificateRecord) return;
   const { reg, event } = activeCertificateRecord;
+  await jspdfScriptPromise();
   const { jsPDF } = window.jspdf;
   
   const doc = new jsPDF({
@@ -3458,11 +3507,12 @@ document.getElementById('btn-reg-export-pdf').onclick = () => {
 };
 
 // Excel sheet creator helper
-function exportToExcel(data, fileNamePrefix) {
+async function exportToExcel(data, fileNamePrefix) {
   if (data.length === 0) {
     showToast("No data to export.");
     return;
   }
+  await xlsxScriptPromise();
   
   const cleanData = data.map(item => {
     // Remove unwanted visual HTML or deep object props
@@ -3480,7 +3530,8 @@ function exportToExcel(data, fileNamePrefix) {
 }
 
 // PDF registration lists compilations
-function exportRegistrationsToPDF(list, event) {
+async function exportRegistrationsToPDF(list, event) {
+  await jspdfScriptPromise();
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF();
   
@@ -3593,7 +3644,8 @@ document.getElementById('db-restore-file').onchange = (event) => {
 };
 
 // F. Analytics Panel (Chart.js charts generation)
-function loadAnalyticsPane() {
+async function loadAnalyticsPane() {
+  await chartScriptPromise();
   const currentDate = '2026-08-20';
 
   // Filters counts based on role permissions
@@ -4089,46 +4141,52 @@ async function handleEventFormSubmit(e) {
     payment_qr: document.getElementById('form-qr').value.trim()
   };
 
-  if (!appState.isApiConnected) {
-    showDashboardAlert('danger', 'Event was not saved: the database API is unavailable. Wait for the backend status to show MongoDB Connected, then try again.');
-    return;
-  }
-
   if (activeModalMode === 'add') {
     eventData.views = 0;
     eventData.downloads = 0;
 
-    try {
-      const created = await apiService.request('/events', {
-        method: 'POST',
-        body: JSON.stringify(eventData)
-      });
-      events.push(created);
-    } catch (error) {
-      showDashboardAlert('danger', `Event was not saved: ${error.message}`);
-      return;
+    if (appState.isApiConnected) {
+      try {
+        const created = await apiService.request('/events', {
+          method: 'POST',
+          body: JSON.stringify(eventData)
+        });
+        events.push(created);
+      } catch (error) {
+        showDashboardAlert('danger', `Event was not saved: ${error.message}`);
+        return;
+      }
+    } else {
+      const newId = events.length > 0 ? Math.max(...events.map(item => item.id)) + 1 : 1;
+      events.push({ id: newId, ...eventData });
     }
 
     syncLocalStorage('events');
     addAuditLog('Created Event', 'N/A', `${eventData.title} (${eventData.status})`);
-    showDashboardAlert('success', `New event '${eventData.title}' submitted! status: ${eventData.status}`);
+    const saveLocation = appState.isApiConnected ? 'database' : 'browser LocalStorage';
+    showDashboardAlert('success', `New event '${eventData.title}' saved to ${saveLocation}.`);
   } else {
     const idx = events.findIndex(item => item.id === activeModalEventId);
     if (idx !== -1) {
       const beforeStr = `${events[idx].title} (${events[idx].status})`;
-      try {
-        events[idx] = await apiService.request(`/events/${activeModalEventId}`, {
-          method: 'PUT',
-          body: JSON.stringify(eventData)
-        });
-      } catch (error) {
-        showDashboardAlert('danger', `Event was not updated: ${error.message}`);
-        return;
+      if (appState.isApiConnected) {
+        try {
+          events[idx] = await apiService.request(`/events/${activeModalEventId}`, {
+            method: 'PUT',
+            body: JSON.stringify(eventData)
+          });
+        } catch (error) {
+          showDashboardAlert('danger', `Event was not updated: ${error.message}`);
+          return;
+        }
+      } else {
+        events[idx] = { ...events[idx], ...eventData };
       }
       syncLocalStorage('events');
       addAuditLog('Updated Event Details', beforeStr, `${eventData.title} (${eventData.status})`);
 
-      showDashboardAlert('success', `Event '${eventData.title}' configurations saved.`);
+      const saveLocation = appState.isApiConnected ? 'database' : 'browser LocalStorage';
+      showDashboardAlert('success', `Event '${eventData.title}' configurations saved to ${saveLocation}.`);
     }
   }
 
@@ -4179,9 +4237,11 @@ async function handleLoginSubmit(e) {
 
   errorBox.classList.add('hidden');
 
-  const isLocalStandalone = window.location.protocol === 'file:'
-    || ['localhost', '127.0.0.1'].includes(window.location.hostname);
-  if (!appState.isApiConnected && !isLocalStandalone) {
+  if (!appState.apiStatusKnown) {
+    await apiService.checkHealth();
+  }
+
+  if (!appState.isApiConnected && !isLocalStandaloneEnvironment()) {
     errorBox.innerText = 'The live database is unavailable. Sign-in and admin changes are disabled until the API reconnects.';
     errorBox.classList.remove('hidden');
     return;
@@ -4227,7 +4287,8 @@ async function handleLoginSubmit(e) {
       return;
     }
   } else {
-    const foundUser = users.find(u => u.username === userVal && u.password === passVal);
+    const foundUser = users.find(u => u.username === userVal && u.password === passVal)
+      || DEFAULT_USERS.find(u => u.username === userVal && u.password === passVal);
     if (foundUser) {
       const dept = departments.find(d => d.id === foundUser.department_id);
       user = {
@@ -4240,6 +4301,8 @@ async function handleLoginSubmit(e) {
         departmentCode: dept ? dept.code : null
       };
     }
+    appState.authToken = null;
+    sessionStorage.removeItem('rit_token');
   }
 
   if (user) {

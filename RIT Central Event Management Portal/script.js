@@ -472,6 +472,38 @@ const appState = {
   currentYearFilter: 'All'
 };
 
+const lazyScriptPromises = new Map();
+
+function loadExternalScript(src) {
+  if (lazyScriptPromises.has(src)) return lazyScriptPromises.get(src);
+
+  const promise = new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${src}"]`);
+    if (existing) {
+      existing.dataset.loaded === 'true' ? resolve() : existing.addEventListener('load', resolve, { once: true });
+      existing.addEventListener('error', reject, { once: true });
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    script.onload = () => {
+      script.dataset.loaded = 'true';
+      resolve();
+    };
+    script.onerror = () => reject(new Error(`Failed to load ${src}`));
+    document.head.appendChild(script);
+  });
+
+  lazyScriptPromises.set(src, promise);
+  return promise;
+}
+
+const chartScriptPromise = () => loadExternalScript('https://cdn.jsdelivr.net/npm/chart.js');
+const xlsxScriptPromise = () => loadExternalScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+const jspdfScriptPromise = () => loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+
 // Global chart references to allow clean destruction and avoid canvas conflicts
 let deptChartInstance = null;
 let yearChartInstance = null;
@@ -491,8 +523,8 @@ function updateBackendStatus(isOnline) {
       pill.title = 'Connected to Node.js / Express Backend (http://localhost:5000)';
     } else {
       pill.classList.add('offline');
-      text.innerText = 'Standalone Mode';
-      pill.title = 'Offline / LocalStorage Mode (Node backend not detected)';
+      text.innerText = 'Backend Unavailable';
+      pill.title = 'The Node backend was not detected';
     }
   }
 }
@@ -1128,13 +1160,16 @@ function loadDepartmentView(deptId) {
 
   const deptEvents = events.filter(e => e.department_id === dept.id && e.status === 'Published');
   const bannerBox = document.getElementById('dept-banner-box');
+  const departmentTitle = dept.name.endsWith(`(${dept.code})`)
+    ? dept.name
+    : `${dept.name} (${dept.code})`;
   bannerBox.innerHTML = `
     <div class="dept-header-bg" style="background-image: url('${dept.banner_image}')"></div>
     <div class="dept-header-content">
       <span style="text-transform: uppercase; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.1em; background-color: var(--accent-gold); padding: 0.25rem 0.75rem; border-radius: 50px;">
         RIT Branch Portal
       </span>
-      <h2 style="margin-top: 0.75rem;">${dept.name} (${dept.code})</h2>
+      <h2 style="margin-top: 0.75rem;">${departmentTitle}</h2>
       <p>${dept.description}</p>
     </div>
   `;
@@ -1991,7 +2026,8 @@ function loadEventDetailsView(eventId) {
   };
 }
 
-function downloadRulebookPDF(event) {
+async function downloadRulebookPDF(event) {
+  await jspdfScriptPromise();
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -2126,7 +2162,8 @@ function downloadICS(event) {
 }
 
 // Generate & download beautiful PDF brochure via jsPDF
-function downloadBrochurePDF(event) {
+async function downloadBrochurePDF(event) {
+  await jspdfScriptPromise();
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -2510,9 +2547,10 @@ document.getElementById('btn-cert-preview').onclick = () => {
   }
 };
 
-document.getElementById('btn-cert-download').onclick = () => {
+document.getElementById('btn-cert-download').onclick = async () => {
   if (!activeCertificateRecord) return;
   const { reg, event } = activeCertificateRecord;
+  await jspdfScriptPromise();
   const { jsPDF } = window.jspdf;
   
   const doc = new jsPDF({
@@ -3275,11 +3313,12 @@ document.getElementById('btn-reg-export-pdf').onclick = () => {
 };
 
 // Excel sheet creator helper
-function exportToExcel(data, fileNamePrefix) {
+async function exportToExcel(data, fileNamePrefix) {
   if (data.length === 0) {
     showToast("No data to export.");
     return;
   }
+  await xlsxScriptPromise();
   
   const cleanData = data.map(item => {
     // Remove unwanted visual HTML or deep object props
@@ -3297,7 +3336,8 @@ function exportToExcel(data, fileNamePrefix) {
 }
 
 // PDF registration lists compilations
-function exportRegistrationsToPDF(list, event) {
+async function exportRegistrationsToPDF(list, event) {
+  await jspdfScriptPromise();
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF();
   
@@ -3410,7 +3450,8 @@ document.getElementById('db-restore-file').onchange = (event) => {
 };
 
 // F. Analytics Panel (Chart.js charts generation)
-function loadAnalyticsPane() {
+async function loadAnalyticsPane() {
+  await chartScriptPromise();
   const currentDate = '2026-08-20';
 
   // Filters counts based on role permissions

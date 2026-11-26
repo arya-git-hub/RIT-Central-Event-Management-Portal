@@ -16,6 +16,6 @@
   "start_url": "./index.html",
   "background_color": "#f8fafc",
   "theme_color": "#1e3a8a",
-  "display": "standalone",
+  "display": "browser",
   "orientation": "portrait"
 }

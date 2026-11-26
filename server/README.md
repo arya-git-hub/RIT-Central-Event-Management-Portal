@@ -57,12 +57,14 @@ The frontend portal (`index.html`) is equipped with an **Adaptive API Service La
 
 1. **Auto-Discovery**: Whenever you open `index.html` in your browser, the frontend sends a background health check to `http://localhost:5000/api/health`.
 2. **When Backend is Running (`http://localhost:5000`)**:
-   - The status badge in the navbar / admin panel displays: `🟢 Backend: Connected (Live REST API)`.
-   - All actions (browsing events, registration, login, creating/editing events, file uploads, check-in attendance) communicate directly with the Express REST API and database.
+   - All online actions (browsing events, registration, login, creating/editing events, file uploads, check-in attendance) communicate directly with the Express REST API and database. The frontend does not display a backend-status badge.
    - JWT tokens are saved in `sessionStorage` and sent via `Authorization: Bearer <TOKEN>` header.
-3. **When Backend is Offline**:
-   - The status badge displays: `🟡 Standalone Mode (LocalStorage)`.
-   - The portal operates completely in offline demo mode using the browser's LocalStorage, ensuring zero interruption during demonstrations or disconnected presentations.
+3. **When the Backend is Offline**:
+   - On `localhost`, `127.0.0.1`, or a directly opened local file, the frontend falls back to **Standalone Mode (LocalStorage)** and supports offline demo workflows. This is a mode description only; no status badge is shown in the frontend.
+   - Demo changes are stored only in that browser and are not uploaded or synchronized when the API reconnects.
+   - On hosted sites, including Vercel, API sign-in remains unavailable while the API is down; the local demo login is intentionally restricted to local development.
+   - No backend-status badge is displayed in the frontend.
+   - This fallback is for a disconnected backend, not a fully disconnected Internet connection. The lazily loaded Chart.js, XLSX, and jsPDF libraries still come from their CDNs and require Internet access unless already cached.
 
 ---
 
@@ -147,7 +149,9 @@ The repository root contains the static portal and an `api/[...path].js` Vercel 
 
 In MongoDB Atlas, allow network access from the Vercel deployment. Vercel serverless egress addresses may vary; use a supported static-egress/private-network option where available, or make an informed network-access change for a demo deployment. Use a dedicated database user with the minimum required privileges.
 
-After deployment, check `https://<your-domain>/api/health`. A healthy response reports `"status":"ok"` and `"database":"MongoDB"`. Open the portal on the same domain and confirm its status reads **MongoDB Connected**. Do not run the seed script against a database containing records you need to keep.
+After deployment, check `https://<your-domain>/api/health`. A healthy response reports `"status":"ok"` and `"database":"MongoDB"`. Open the portal on the same domain and verify that it loads live data and supports API-backed sign-in. Do not run the seed script against a database containing records you need to keep.
+
+The LocalStorage demo fallback is for local development only. It is not a production failover mechanism: browser data is local to each user and is not protected or shared like the API database.
 
 GitHub Pages and protected Vercel preview deployments can host the static frontend, but cannot run the API or safely connect directly to MongoDB. The frontend uses the production API at `https://rit-central-event-management-portal-kappa.vercel.app/api` from those hosts; those portal pages therefore share the production MongoDB data. Keep the API enabled on the Vercel production deployment and confirm its JSON health check before testing admin changes.
 
