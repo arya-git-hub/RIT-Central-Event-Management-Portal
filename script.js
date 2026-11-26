@@ -456,6 +456,13 @@ let notifications = [];
 let visitorStats = [];
 
 // App runtime states
+function getLocalDateString(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 const appState = {
   activeView: 'home',
   params: {},
@@ -463,7 +470,7 @@ const appState = {
   darkMode: false,
   heroIndex: 0,
   heroInterval: null,
-  currentCalendarDate: new Date(2026, 7, 20), // August 2026 (matching system date context)
+  currentCalendarDate: new Date(),
   activeGalleryEventId: null,
   isApiConnected: false,
   apiStatusKnown: false,
@@ -1027,7 +1034,7 @@ function resetEventFilters() {
 }
 
 function renderStatsSection() {
-  const currentDate = '2026-08-20'; // Current simulation date
+  const currentDate = getLocalDateString();
   const total = events.filter(e => e.status === 'Published').length;
   const upcoming = events.filter(e => e.status === 'Published' && e.event_date >= currentDate).length;
   const completed = total - upcoming;
@@ -1051,6 +1058,19 @@ function renderDeptFilterDropdown() {
     option.innerText = d.name;
     select.appendChild(option);
   });
+
+  const yearSelect = document.getElementById('filter-year');
+  const selectedYear = yearSelect.value;
+  const academicYears = [...new Set(events.map(event => event.academic_year).filter(Boolean))]
+    .sort((a, b) => b.localeCompare(a));
+  yearSelect.innerHTML = '<option value="">All Academic Years</option>';
+  academicYears.forEach(year => {
+    const option = document.createElement('option');
+    option.value = year;
+    option.innerText = year;
+    yearSelect.appendChild(option);
+  });
+  if (academicYears.includes(selectedYear)) yearSelect.value = selectedYear;
 }
 
 function getEventPosterUrl(event) {
@@ -1097,7 +1117,7 @@ function renderUpcomingEventsGrid(filteredList = null, isFiltered = false) {
   
   // If not filtering, only show public "Published" events
   const baseList = filteredList || events.filter(e => e.status === 'Published');
-  const currentDate = '2026-08-20';
+  const currentDate = getLocalDateString();
 
   let listToRender;
   if (isFiltered) {
@@ -1355,7 +1375,7 @@ function filterEvents() {
   const dateEl = document.getElementById('filter-date');
   const dateVal = dateEl ? dateEl.value : '';
 
-  const currentDate = '2026-08-20';
+  const currentDate = getLocalDateString();
 
   const filtered = events.filter(e => {
     if (e.status !== 'Published') return false;
@@ -1449,7 +1469,7 @@ function loadDepartmentView(deptId) {
 
   document.getElementById('tab-dept-upcoming').click();
 
-  const currentDate = '2026-08-20';
+  const currentDate = getLocalDateString();
 
   // Helper to render event card
   const createEventCard = (event) => {
@@ -1924,7 +1944,7 @@ function loadEventDetailsView(eventId) {
   syncLocalStorage('events');
 
   const dept = departments.find(d => d.id === event.department_id);
-  const currentDate = '2026-08-20';
+  const currentDate = getLocalDateString();
   const isUpcoming = event.event_date >= currentDate;
 
   document.getElementById('details-back-btn').onclick = () => {
@@ -2613,8 +2633,9 @@ function renderGlobalCalendar() {
   }
 
   // Render current month days
-  const currentDateStr = '2026-08-20';
-  const todayDateObj = new Date(currentDateStr);
+  const currentDate = new Date();
+  const currentDateStr = getLocalDateString(currentDate);
+  const todayDateObj = currentDate;
 
   for (let day = 1; day <= totalDays; day++) {
     const cellDateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -2678,6 +2699,7 @@ document.getElementById('cal-next-btn').onclick = () => {
 // --- 6. PARTICIPANT REGISTRATION & CERTIFICATES SYSTEM ---
 
 let activeRegisteringEvent = null;
+let registrationSubmitting = false;
 
 function openRegistrationModal(event) {
   activeRegisteringEvent = event;
@@ -2719,58 +2741,70 @@ function openRegistrationModal(event) {
 // Handle Registration Submit Form
 document.getElementById('public-reg-form').onsubmit = async (e) => {
   e.preventDefault();
-  if (!activeRegisteringEvent) return;
+  if (!activeRegisteringEvent || registrationSubmitting) return;
 
-  const nameVal = document.getElementById('reg-form-name').value.trim();
-  const emailVal = document.getElementById('reg-form-email').value.trim();
-  const studentDeptId = parseInt(document.getElementById('reg-form-dept').value);
-  const txId = document.getElementById('reg-form-txid').value.trim();
+  const submitButton = document.getElementById('reg-form-submit-btn');
+  const submitButtonText = submitButton.textContent;
+  registrationSubmitting = true;
+  submitButton.disabled = true;
+  submitButton.textContent = 'Submitting...';
 
-  let newReg;
-  if (appState.isApiConnected) {
-    try {
-      const response = await apiService.request('/registrations', {
-        method: 'POST',
-        body: JSON.stringify({
-          event_id: activeRegisteringEvent.id,
-          name: nameVal,
-          email: emailVal,
-          department_id: studentDeptId,
-          tx_id: txId,
-          paid: activeRegisteringEvent.fees.toLowerCase() === 'free' || txId !== ''
-        })
-      });
+  try {
+    const nameVal = document.getElementById('reg-form-name').value.trim();
+    const emailVal = document.getElementById('reg-form-email').value.trim();
+    const studentDeptId = parseInt(document.getElementById('reg-form-dept').value);
+    const txId = document.getElementById('reg-form-txid').value.trim();
+
+    let newReg;
+    if (appState.isApiConnected) {
+      try {
+        const response = await apiService.request('/registrations', {
+          method: 'POST',
+          body: JSON.stringify({
+            event_id: activeRegisteringEvent.id,
+            name: nameVal,
+            email: emailVal,
+            department_id: studentDeptId,
+            tx_id: txId,
+            paid: activeRegisteringEvent.fees.toLowerCase() === 'free' || txId !== ''
+          })
+        });
+        newReg = {
+          ...response.registration,
+          ticket_id: response.registration.ticketId,
+          checked_in: false
+        };
+      } catch (error) {
+        showToast(`Registration was not saved: ${error.message}`);
+        return;
+      }
+    } else {
       newReg = {
-        ...response.registration,
-        ticket_id: response.registration.ticketId,
+        id: registrations.length + 1,
+        event_id: activeRegisteringEvent.id,
+        name: nameVal,
+        email: emailVal,
+        department_id: studentDeptId,
+        ticket_id: `RIT-REG-${Math.floor(100000 + Math.random() * 900000)}`,
+        paid: activeRegisteringEvent.fees.toLowerCase() === 'free' || txId !== '',
         checked_in: false
       };
-    } catch (error) {
-      showToast(`Registration was not saved: ${error.message}`);
-      return;
     }
-  } else {
-    newReg = {
-      id: registrations.length + 1,
-      event_id: activeRegisteringEvent.id,
-      name: nameVal,
-      email: emailVal,
-      department_id: studentDeptId,
-      ticket_id: `RIT-REG-${Math.floor(100000 + Math.random() * 900000)}`,
-      paid: activeRegisteringEvent.fees.toLowerCase() === 'free' || txId !== '',
-      checked_in: false
-    };
+
+    registrations.push(newReg);
+    syncLocalStorage('registrations');
+
+    // Trigger system audit logging
+    addAuditLog(`Student Registered for ${activeRegisteringEvent.title}`, 'N/A', `Ticket ID: ${newReg.ticket_id}`);
+
+    // Display receipt modal to user
+    document.getElementById('register-modal').classList.add('hidden');
+    launchTicketReceipt(newReg, activeRegisteringEvent);
+  } finally {
+    registrationSubmitting = false;
+    submitButton.disabled = false;
+    submitButton.textContent = submitButtonText;
   }
-
-  registrations.push(newReg);
-  syncLocalStorage('registrations');
-
-  // Trigger system audit logging
-  addAuditLog(`Student Registered for ${activeRegisteringEvent.title}`, 'N/A', `Ticket ID: ${ticketId}`);
-
-  // Display receipt modal to user
-  document.getElementById('register-modal').classList.add('hidden');
-  launchTicketReceipt(newReg, activeRegisteringEvent);
 };
 
 function launchTicketReceipt(reg, event) {
@@ -2877,7 +2911,7 @@ document.getElementById('certificate-form').onsubmit = async (e) => {
     }
     
     // Check if event is completed (certificates only for archives)
-    const currentDate = '2026-08-20';
+    const currentDate = getLocalDateString();
     if (event.event_date >= currentDate) {
       errorAlert.innerText = `The event '${event.title}' is not yet completed. Certificates will release after completion.`;
       errorAlert.classList.remove('hidden');
@@ -3937,7 +3971,7 @@ document.getElementById('db-restore-file').onchange = (event) => {
 // F. Analytics Panel (Chart.js charts generation)
 async function loadAnalyticsPane() {
   await chartScriptPromise();
-  const currentDate = '2026-08-20';
+  const currentDate = getLocalDateString();
 
   // Filters counts based on role permissions
   const activeEvents = appState.user.role === 'super_admin'
@@ -4649,6 +4683,51 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('theme-toggle').setAttribute('aria-label', `Switch to ${appState.darkMode ? 'light' : 'dark'} theme`);
   };
   updateThemeToggleLabel();
+
+  const installAppButton = document.getElementById('install-app-btn');
+  let deferredInstallPrompt = null;
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isIosSafari = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+
+  if (!isStandalone && isIosSafari) {
+    installAppButton.classList.remove('hidden');
+  }
+
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    installAppButton.classList.remove('hidden');
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    installAppButton.classList.add('hidden');
+    showToast('RIT Events has been installed.');
+  });
+
+  installAppButton.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) {
+      showToast('To install, open your browser Share menu and choose “Add to Home Screen”.');
+      return;
+    }
+
+    const installPrompt = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    installAppButton.disabled = true;
+    try {
+      await installPrompt.prompt();
+      const { outcome } = await installPrompt.userChoice;
+      showToast(outcome === 'accepted'
+        ? 'RIT Events is being installed.'
+        : 'Installation dismissed. You can install later from your browser menu.');
+    } catch (error) {
+      console.error('App installation prompt failed:', error);
+      showToast('Could not open the installation prompt. Please try your browser menu.');
+    } finally {
+      installAppButton.disabled = false;
+      installAppButton.classList.add('hidden');
+    }
+  });
 
   document.getElementById('theme-toggle').onclick = () => {
     appState.darkMode = !appState.darkMode;

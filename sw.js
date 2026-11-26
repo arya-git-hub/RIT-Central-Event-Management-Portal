@@ -1,10 +1,11 @@
-const CACHE_NAME = 'rit-event-portal-v13';
+const CACHE_NAME = 'rit-event-portal-v14';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './script.js',
-  './manifest.json'
+  './manifest.json',
+  './assets/app-icon.svg'
 ];
 
 self.addEventListener('install', event => {

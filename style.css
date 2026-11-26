@@ -2824,6 +2824,12 @@ button, input, select, textarea {
   align-items: center;
 }
 
+.install-app-btn {
+  padding: 0.45rem 0.7rem;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -2933,6 +2939,13 @@ body.dark-mode :focus-visible {
 
 /* Responsive navigation rules live together to make breakpoint behavior easy to trace. */
 @media (max-width: 768px) {
+  .install-app-btn {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 150;
+  }
+
   .navbar {
     display: grid;
     grid-template-columns: 36px minmax(0, 1fr) auto;
