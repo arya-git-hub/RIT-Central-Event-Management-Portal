@@ -66,6 +66,11 @@ The frontend portal (`index.html`) is equipped with an **Adaptive API Service La
    - No backend-status badge is displayed in the frontend.
    - This fallback is for a disconnected backend, not a fully disconnected Internet connection. The lazily loaded Chart.js, XLSX, and jsPDF libraries still come from their CDNs and require Internet access unless already cached.
 
+## Request rate limiting
+
+- API requests are limited to 300 per IP per 15 minutes; login requests are additionally limited to 10 per IP per 15 minutes. Exceeded limits return HTTP 429 with a JSON error and standard rate-limit headers.
+- The default in-memory counters are per Node.js process. On Vercel, separate serverless instances do not share counters, so use a shared store for a strict deployment-wide limit.
+
 ---
 
 ## 🗄️ MongoDB notes

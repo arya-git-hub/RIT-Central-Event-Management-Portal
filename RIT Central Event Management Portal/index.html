@@ -20,19 +20,28 @@
 
 <body>
 
-    <div id="toast" class="toast hidden"></div>
+    <div id="toast" class="toast hidden" role="status" aria-live="polite" aria-atomic="true"></div>
 
     <header class="navbar glass-panel no-print">
-        <div class="nav-brand" id="nav-logo">
+        <button class="mobile-nav-toggle" id="mobile-nav-toggle" type="button" aria-label="Open navigation menu"
+            aria-expanded="false" aria-controls="main-nav-links">
+            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <line x1="4" y1="6" x2="20" y2="6" />
+                <line x1="4" y1="12" x2="20" y2="12" />
+                <line x1="4" y1="18" x2="20" y2="18" />
+            </svg>
+        </button>
+        <button class="nav-brand" id="nav-logo" type="button" aria-label="RIT Event Portal home">
             <img src="logo.png" alt="RIT Logo" class="nav-logo-icon">
             <div class="nav-title">
                 <h1>RIT Event Portal</h1>
                 <span>K. E. Society's Rajarambapu Institute of Technology</span>
             </div>
-        </div>
-        <nav>
-            <ul class="nav-links">
-                <li class="nav-item active" id="nav-home">
+        </button>
+        <nav aria-label="Primary navigation">
+            <ul class="nav-links" id="main-nav-links">
+                <li class="nav-item active" id="nav-home" role="link" tabindex="0">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
@@ -40,7 +49,7 @@
                     </svg>
                     Home
                 </li>
-                <li class="nav-item" id="nav-upcoming-link">
+                <li class="nav-item" id="nav-upcoming-link" role="link" tabindex="0">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
@@ -50,7 +59,7 @@
                     </svg>
                     Upcoming Events
                 </li>
-                <li class="nav-item" id="nav-calendar-link">
+                <li class="nav-item" id="nav-calendar-link" role="link" tabindex="0">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
@@ -60,7 +69,7 @@
                     </svg>
                     Event Calendar
                 </li>
-                <li class="nav-item" id="nav-departments-link">
+                <li class="nav-item" id="nav-departments-link" role="link" tabindex="0">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <rect x="3" y="3" width="7" height="9" />
@@ -71,14 +80,14 @@
                     Browse Departments
                 </li>
 
-                <li class="nav-item hidden" id="nav-dashboard">
+                <li class="nav-item hidden" id="nav-dashboard" role="link" tabindex="0">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                     </svg>
                     Admin Panel
                 </li>
-                <li class="nav-item" id="nav-login">
+                <li class="nav-item" id="nav-login" role="link" tabindex="0">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
@@ -87,51 +96,51 @@
                     </svg>
                     Coordinator Login
                 </li>
-                <li class="nav-notif-container" style="position: relative;">
-                    <button class="theme-toggle-btn" id="notif-btn" title="System Notifications" style="position: relative;">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
-                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-                            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-                        </svg>
-                        <span id="notif-badge" class="notif-badge hidden">0</span>
-                    </button>
-                    <div id="notif-dropdown" class="notif-dropdown glass-panel hidden">
-                        <div class="notif-header">
-                            <h4>Notifications</h4>
-                            <button id="notif-clear-btn" class="notif-clear-link">Mark all read</button>
-                        </div>
-                        <div id="notif-list" class="notif-list">
-                            <p style="padding: 1.25rem; text-align: center; color: var(--text-muted); font-size: 0.85rem;">No active notifications</p>
-                        </div>
-                    </div>
-                </li>
-                <li>
-                    <button class="theme-toggle-btn" id="theme-toggle" title="Switch Theme Mode">
-
-                        <svg id="sun-icon" class="hidden" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
-                            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                            stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="4" />
-                            <path d="M12 2v2" />
-                            <path d="M12 20v2" />
-                            <path d="m4.93 4.93 1.41 1.41" />
-                            <path d="m17.66 17.66 1.41 1.41" />
-                            <path d="M2 12h2" />
-                            <path d="M20 12h2" />
-                            <path d="m6.34 17.66-1.41 1.41" />
-                            <path d="m19.07 4.93-1.41 1.41" />
-                        </svg>
-
-                        <svg id="moon-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
-                            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                            stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-                        </svg>
-                    </button>
-                </li>
             </ul>
         </nav>
+        <ul class="nav-utilities" aria-label="Site controls">
+            <li class="nav-notif-container">
+                <button class="theme-toggle-btn" id="notif-btn" type="button" aria-label="Open notifications" aria-expanded="false" aria-controls="notif-dropdown" title="System Notifications">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                    </svg>
+                    <span id="notif-badge" class="notif-badge hidden">0</span>
+                </button>
+                <div id="notif-dropdown" class="notif-dropdown glass-panel hidden">
+                    <div class="notif-header">
+                        <h4>Notifications</h4>
+                        <button id="notif-clear-btn" class="notif-clear-link">Mark all read</button>
+                    </div>
+                    <div id="notif-list" class="notif-list">
+                        <p style="padding: 1.25rem; text-align: center; color: var(--text-muted); font-size: 0.85rem;">No active notifications</p>
+                    </div>
+                </div>
+            </li>
+            <li>
+                <button class="theme-toggle-btn" id="theme-toggle" type="button" aria-label="Switch theme" title="Switch Theme Mode">
+                    <svg id="sun-icon" class="hidden" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="4" />
+                        <path d="M12 2v2" />
+                        <path d="M12 20v2" />
+                        <path d="m4.93 4.93 1.41 1.41" />
+                        <path d="m17.66 17.66 1.41 1.41" />
+                        <path d="M2 12h2" />
+                        <path d="M20 12h2" />
+                        <path d="m6.34 17.66-1.41 1.41" />
+                        <path d="m19.07 4.93-1.41 1.41" />
+                    </svg>
+                    <svg id="moon-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                    </svg>
+                </button>
+            </li>
+        </ul>
     </header>
 
     <main class="main-content">
@@ -217,7 +226,7 @@
                 </div>
             </div>
 
-            <div class="filters-panel glass-panel">
+            <div class="filters-panel glass-panel" role="search" aria-label="Search and filter events">
                 <div class="search-row">
                     <div class="search-input-wrapper">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -225,31 +234,31 @@
                             <circle cx="11" cy="11" r="8" />
                             <line x1="21" y1="21" x2="16.65" y2="16.65" />
                         </svg>
-                        <input type="text" id="search-input"
+                        <input type="text" id="search-input" aria-label="Search events by title, description, or coordinator"
                             placeholder="Search events by name, coordinators, topic, rules..." class="search-input">
                     </div>
                 </div>
                 <div class="filter-selects">
-                    <select id="filter-dept" class="filter-select">
+                    <select id="filter-dept" class="filter-select" aria-label="Filter by department">
                         <option value="">All Departments</option>
                     </select>
-                    <select id="filter-year" class="filter-select">
+                    <select id="filter-year" class="filter-select" aria-label="Filter by academic year">
                         <option value="">All Academic Years</option>
                         <option value="2025-2026">2025-2026 (Current)</option>
                         <option value="2024-2025">2024-2025</option>
                         <option value="2023-2024">2023-2024</option>
                     </select>
-                    <select id="filter-category" class="filter-select">
+                    <select id="filter-category" class="filter-select" aria-label="Filter by event category">
                         <option value="">All Categories</option>
                         <option value="Technical">Technical</option>
                         <option value="Non Technical">Non Technical</option>
                     </select>
-                    <select id="filter-status" class="filter-select">
+                    <select id="filter-status" class="filter-select" aria-label="Filter by event status">
                         <option value="">All Statuses</option>
                         <option value="Upcoming">Upcoming Events</option>
                         <option value="Completed">Completed Events</option>
                     </select>
-                    <select id="filter-month" class="filter-select">
+                    <select id="filter-month" class="filter-select" aria-label="Filter by month">
                         <option value="">All Months</option>
                         <option value="01">January</option>
                         <option value="02">February</option>
@@ -264,7 +273,10 @@
                         <option value="11">November</option>
                         <option value="12">December</option>
                     </select>
-                    <input type="date" id="filter-date" class="filter-select" title="Filter by Event Date">
+                    <input type="date" id="filter-date" class="filter-select" aria-label="Filter by event date" title="Filter by Event Date">
+                </div>
+                <div class="filter-actions">
+                    <button type="button" id="reset-event-filters" class="btn btn-outline" disabled>Reset filters</button>
                 </div>
             </div>
 
@@ -274,6 +286,7 @@
             <div id="upcoming-events-grid" class="events-grid">
 
             </div>
+            <p id="event-results-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
 
             <div id="sec-latest" class="section-header" style="margin-top: 4rem;">
                 <div>
@@ -291,9 +304,9 @@
             <div class="calendar-widget glass-panel" style="padding: 1.5rem; border-radius: 20px; margin-bottom: 3rem;">
                 <div class="calendar-header"
                     style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-                    <button class="btn btn-outline" id="cal-prev-btn" style="padding: 0.5rem 1rem;">&larr; Prev</button>
-                    <h3 id="cal-month-title" style="font-weight: 700; font-size: 1.25rem;">August 2026</h3>
-                    <button class="btn btn-outline" id="cal-next-btn" style="padding: 0.5rem 1rem;">Next &rarr;</button>
+                    <button class="btn btn-outline" id="cal-prev-btn" type="button" aria-label="Show previous month" style="padding: 0.5rem 1rem;">&larr; Prev</button>
+                    <h3 id="cal-month-title" aria-live="polite" aria-atomic="true" style="font-weight: 700; font-size: 1.25rem;">August 2026</h3>
+                    <button class="btn btn-outline" id="cal-next-btn" type="button" aria-label="Show next month" style="padding: 0.5rem 1rem;">Next &rarr;</button>
                 </div>
                 <div class="calendar-grid-days"
                     style="display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: 600; font-size: 0.85rem; color: var(--text-muted); border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">
@@ -975,11 +988,12 @@
 
     </main>
 
-    <div id="event-modal" class="modal-overlay hidden">
+    <div id="event-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <div class="modal-content">
             <div class="modal-header">
                 <h3 id="modal-title">Create New Event</h3>
                 <button id="modal-close-btn"
+                    type="button" aria-label="Close event editor"
                     style="background: none; border: none; cursor: pointer; color: var(--text-secondary);">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1134,11 +1148,11 @@
     </div>
 
     <!-- REJECT EVENT MODAL FOR SUPER ADMIN -->
-    <div id="reject-modal" class="modal-overlay hidden">
+    <div id="reject-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="reject-modal-title">
         <div class="modal-content" style="max-width: 480px;">
             <div class="modal-header">
-                <h3 style="color: var(--error-color);">Reject Event Submission</h3>
-                <button class="modal-close" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-secondary);" onclick="document.getElementById('reject-modal').classList.add('hidden')">&times;</button>
+                <h3 id="reject-modal-title" style="color: var(--error-color);">Reject Event Submission</h3>
+                <button class="modal-close" type="button" aria-label="Close rejection dialog" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-secondary);" onclick="document.getElementById('reject-modal').classList.add('hidden')">&times;</button>
             </div>
             <form id="reject-form">
                 <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 1rem;">
@@ -1157,11 +1171,12 @@
     </div>
 
     <!-- DEPARTMENT MODAL -->
-    <div id="dept-modal" class="modal-overlay hidden">
+    <div id="dept-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="dept-modal-title">
         <div class="modal-content" style="max-width: 500px;">
             <div class="modal-header">
                 <h3 id="dept-modal-title">Add New Department</h3>
                 <button id="dept-modal-close-btn"
+                    type="button" aria-label="Close department editor"
                     style="background: none; border: none; cursor: pointer; color: var(--text-secondary);"
                     onclick="document.getElementById('dept-modal').classList.add('hidden')">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
@@ -1202,11 +1217,12 @@
     </div>
 
     <!-- ADMIN MODAL -->
-    <div id="admin-modal" class="modal-overlay hidden">
+    <div id="admin-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
         <div class="modal-content" style="max-width: 500px;">
             <div class="modal-header">
                 <h3 id="admin-modal-title">Create Coordinator Account</h3>
                 <button id="admin-modal-close-btn"
+                    type="button" aria-label="Close coordinator editor"
                     style="background: none; border: none; cursor: pointer; color: var(--text-secondary);"
                     onclick="document.getElementById('admin-modal').classList.add('hidden')">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
@@ -1255,11 +1271,12 @@
     </div>
 
     <!-- REGISTRATION MODAL -->
-    <div id="register-modal" class="modal-overlay hidden">
+    <div id="register-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="reg-modal-title">
         <div class="modal-content" style="max-width: 550px;">
             <div class="modal-header">
                 <h3 id="reg-modal-title">Event Registration Desk</h3>
                 <button style="background: none; border: none; cursor: pointer; color: var(--text-secondary);"
+                    type="button" aria-label="Close registration dialog"
                     onclick="document.getElementById('register-modal').classList.add('hidden')">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1311,11 +1328,12 @@
     </div>
 
     <!-- TICKET MODAL -->
-    <div id="ticket-modal" class="modal-overlay hidden">
+    <div id="ticket-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ticket-modal-title">
         <div class="modal-content" style="max-width: 480px; padding: 2rem;">
             <div class="modal-header">
-                <h3 style="font-weight: 700;">Registration Successful!</h3>
+                <h3 id="ticket-modal-title" style="font-weight: 700;">Registration Successful!</h3>
                 <button style="background: none; border: none; cursor: pointer; color: var(--text-secondary);"
+                    type="button" aria-label="Close registration receipt"
                     onclick="document.getElementById('ticket-modal').classList.add('hidden')">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

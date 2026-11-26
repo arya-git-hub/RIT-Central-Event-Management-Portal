@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "test": "node --test",
     "seed": "node seed.js",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push"
@@ -26,9 +27,11 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "express-rate-limit": "^8.7.5",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
-    "multer": "^2.0.2"
+    "multer": "^2.0.2",
+    "rit-event-portal": "file:.."
   },
   "devDependencies": {
     "prisma": "^6.19.3"

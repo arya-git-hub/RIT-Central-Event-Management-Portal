@@ -174,7 +174,7 @@ async function seed() {
       faculty_coordinator: 'Dr. M. S. Kumbhar',
       student_coordinator: 'Atharva Mane',
       contact_1: '9421112233',
-      poster_image: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=800',
+      poster_image: 'assets/events/fe-induction-expo.png',
       rules: 'Mandatory participation for all First Year student cohorts.',
       eligibility: 'First Year B.Tech students.',
       status: 'Published',

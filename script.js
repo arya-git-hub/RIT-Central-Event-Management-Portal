@@ -298,7 +298,7 @@ const DEFAULT_EVENTS = [
     contact_1: '9421112233',
     contact_2: '',
     contact_3: '',
-    poster_image: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=800',
+    poster_image: 'assets/events/fe-induction-expo.png',
     rules: 'Mandatory participation for all First Year student cohorts.',
     eligibility: 'First Year B.Tech students.',
     status: 'Published',
@@ -863,12 +863,140 @@ function showToast(message) {
   }, 3000);
 }
 
+function associateFormLabels(root) {
+  root.querySelectorAll('.form-group').forEach(group => {
+    const label = group.querySelector('.form-label');
+    const field = group.querySelector('input:not([type="hidden"]), select, textarea');
+    if (label && field && field.id && !label.htmlFor) {
+      label.htmlFor = field.id;
+    }
+  });
+}
+
+function initializeAccessibleModals() {
+  let activeModal = null;
+  let returnFocusTo = null;
+  let generatedTitleId = 0;
+  const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  const prepareModal = modal => {
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    const title = modal.querySelector('.modal-header h3, h3');
+    if (title) {
+      if (!title.id) {
+        generatedTitleId += 1;
+        title.id = `accessible-dialog-title-${generatedTitleId}`;
+      }
+      modal.setAttribute('aria-labelledby', title.id);
+    }
+    const closeButton = modal.querySelector('.modal-header button');
+    if (closeButton && !closeButton.getAttribute('aria-label') && !closeButton.textContent.trim()) {
+      closeButton.setAttribute('aria-label', `Close ${title ? title.textContent.trim() : 'dialog'}`);
+    }
+    associateFormLabels(modal);
+  };
+
+  const getFocusableElements = modal => Array.from(modal.querySelectorAll(focusableSelector))
+    .filter(element => element.getClientRects().length > 0 && !element.closest('.hidden'));
+
+  const focusModal = modal => {
+    if (activeModal !== modal || !modal.isConnected || modal.classList.contains('hidden')) return;
+    const focusable = getFocusableElements(modal);
+    if (focusable.length) {
+      focusable[0].focus();
+    } else {
+      const content = modal.querySelector('.modal-content') || modal;
+      if (!content.hasAttribute('tabindex')) content.setAttribute('tabindex', '-1');
+      content.focus();
+    }
+  };
+
+  const openModal = modal => {
+    prepareModal(modal);
+    if (activeModal === modal) return;
+    returnFocusTo = document.activeElement;
+    activeModal = modal;
+    requestAnimationFrame(() => focusModal(modal));
+  };
+
+  const closeModal = modal => {
+    if (activeModal !== modal) return;
+    activeModal = null;
+    const focusTarget = returnFocusTo;
+    returnFocusTo = null;
+    if (focusTarget && focusTarget.isConnected && typeof focusTarget.focus === 'function') {
+      requestAnimationFrame(() => focusTarget.focus());
+    }
+  };
+
+  document.querySelectorAll('.modal-overlay').forEach(prepareModal);
+  associateFormLabels(document);
+
+  const observer = new MutationObserver(records => {
+    records.forEach(record => {
+      if (record.type === 'attributes' && record.target.matches('.modal-overlay')) {
+        if (record.target.classList.contains('hidden')) closeModal(record.target);
+        else openModal(record.target);
+      }
+      if (record.type === 'childList') {
+        record.addedNodes.forEach(node => {
+          if (node.nodeType !== Node.ELEMENT_NODE) return;
+          const modals = node.matches('.modal-overlay') ? [node] : Array.from(node.querySelectorAll('.modal-overlay'));
+          modals.forEach(modal => {
+            prepareModal(modal);
+            if (!modal.classList.contains('hidden')) openModal(modal);
+          });
+        });
+        record.removedNodes.forEach(node => {
+          if (node === activeModal || (node.nodeType === Node.ELEMENT_NODE && activeModal && node.contains(activeModal))) {
+            closeModal(activeModal);
+          }
+        });
+      }
+    });
+  });
+  observer.observe(document.body, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
+
+  document.addEventListener('keydown', event => {
+    if (!activeModal) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (activeModal.id) activeModal.classList.add('hidden');
+      else activeModal.remove();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+
+    const focusable = getFocusableElements(activeModal);
+    if (focusable.length === 0) {
+      event.preventDefault();
+      focusModal(activeModal);
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !activeModal.contains(document.activeElement))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !activeModal.contains(document.activeElement))) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+
+  document.addEventListener('click', event => {
+    if (activeModal && event.target === activeModal) {
+      activeModal.classList.add('hidden');
+    }
+  });
+}
+
 // --- 4. PUBLIC VIEWS ENGINE (HOME, DEPT, DETAILS) ---
 
 function loadHomeView() {
   renderStatsSection();
   renderDeptFilterDropdown();
-  renderUpcomingEventsGrid();
   renderLatestEventsGrid();
   renderDepartmentsGrid();
   renderHeroSlider();
@@ -884,6 +1012,18 @@ function loadHomeView() {
     dateEl.oninput = filterEvents;
   }
   document.getElementById('search-input').oninput = filterEvents;
+  document.getElementById('reset-event-filters').onclick = resetEventFilters;
+  filterEvents();
+}
+
+function resetEventFilters() {
+  ['search-input', 'filter-dept', 'filter-year', 'filter-category', 'filter-status', 'filter-month', 'filter-date']
+    .forEach(id => {
+      const field = document.getElementById(id);
+      if (field) field.value = '';
+    });
+  filterEvents();
+  document.getElementById('search-input').focus();
 }
 
 function renderStatsSection() {
@@ -911,6 +1051,44 @@ function renderDeptFilterDropdown() {
     option.innerText = d.name;
     select.appendChild(option);
   });
+}
+
+function getEventPosterUrl(event) {
+  const isLegacyExpoImage = typeof event.poster_image === 'string'
+    && event.poster_image.includes('photo-1523050854058-8df90110c9f1');
+  return event.title === 'FE Induction & Innovation Expo' && isLegacyExpoImage
+    ? 'assets/events/fe-induction-expo.png'
+    : event.poster_image;
+}
+
+function setEventPosterImage(image, event) {
+  const posterUrl = getEventPosterUrl(event);
+  const showFallback = () => {
+    const placeholder = document.createElement('div');
+    placeholder.className = 'event-image-placeholder';
+    placeholder.setAttribute('role', 'img');
+    placeholder.setAttribute('aria-label', `${event.title} poster unavailable`);
+    placeholder.innerHTML = `
+      <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="4" y="6" width="40" height="36" rx="6" />
+        <circle cx="17" cy="18" r="4" />
+        <path d="m8 36 11-11 7 7 5-5 9 9M34 12v8m-4-4h8" />
+      </svg>
+      <span>Poster image unavailable</span>
+    `;
+    if (image.classList.contains('details-banner')) {
+      placeholder.classList.add('details-banner');
+    }
+    image.replaceWith(placeholder);
+  };
+
+  if (!posterUrl || typeof posterUrl !== 'string' || !posterUrl.trim()) {
+    showFallback();
+    return;
+  }
+
+  image.addEventListener('error', showFallback, { once: true });
+  image.src = posterUrl;
 }
 
 function renderUpcomingEventsGrid(filteredList = null, isFiltered = false) {
@@ -950,23 +1128,34 @@ function renderUpcomingEventsGrid(filteredList = null, isFiltered = false) {
 
   if (listToRender.length === 0) {
     grid.innerHTML = `
-      <div style="grid-column: 1/-1; padding: 3rem; text-align: center; background-color: var(--bg-secondary); border-radius: 16px; border: 1px solid var(--border-color)">
-        <p style="color: var(--text-secondary)">${isFiltered ? 'No events match the selected criteria.' : 'No upcoming events scheduled at this moment.'}</p>
+      <div class="events-empty-state">
+        <h3>${isFiltered ? 'No matching events' : 'No upcoming events'}</h3>
+        <p>${isFiltered ? 'Try adjusting your search or filters to see more events.' : 'There are no upcoming events right now. Browse the latest uploads or event calendar below.'}</p>
+        ${isFiltered ? '<button type="button" class="btn btn-outline" id="empty-reset-event-filters">Reset filters</button>' : ''}
       </div>
     `;
+    const emptyResetButton = document.getElementById('empty-reset-event-filters');
+    if (emptyResetButton) emptyResetButton.onclick = resetEventFilters;
+    const resultsStatus = document.getElementById('event-results-status');
+    if (resultsStatus) resultsStatus.textContent = isFiltered ? 'No events match the selected search and filters.' : 'No upcoming events are currently scheduled.';
     return;
   }
 
   grid.innerHTML = '';
+  const resultsStatus = document.getElementById('event-results-status');
+  if (resultsStatus) {
+    resultsStatus.textContent = `${listToRender.length} ${listToRender.length === 1 ? 'event' : 'events'} ${isFiltered ? 'match your filters' : 'are upcoming'}.`;
+  }
   listToRender.forEach(event => {
     const dept = departments.find(d => d.id === event.department_id);
-    const card = document.createElement('div');
+    const card = document.createElement('article');
     card.className = 'event-card';
-    card.style.cursor = 'pointer';
-    card.onclick = () => navigateTo('event-details', { id: event.id });
+    card.onclick = clickEvent => {
+      if (!clickEvent.target.closest('button, a')) navigateTo('event-details', { id: event.id });
+    };
     card.innerHTML = `
       <div class="card-img-wrapper">
-        <img src="${event.poster_image}" alt="${event.title}" class="card-img" loading="lazy">
+        <img alt="${event.title}" class="card-img" loading="lazy">
         <span class="card-badge">${event.category}</span>
         <span class="card-dept">${dept ? dept.code : 'RIT'}</span>
       </div>
@@ -982,12 +1171,16 @@ function renderUpcomingEventsGrid(filteredList = null, isFiltered = false) {
             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 2px;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
             ${event.venue}
           </span>
-          <button class="btn btn-outline" style="padding: 0.4rem 0.8rem; border-radius: 8px; font-size: 0.8rem;">
-            View Details
-          </button>
+          <div class="card-actions">
+            <button type="button" class="btn btn-outline event-card-action event-details-action" aria-label="View details for ${event.title}">View Details</button>
+            <button type="button" class="btn btn-outline event-card-action event-calendar-action" aria-label="Add ${event.title} to calendar">Add to calendar</button>
+          </div>
         </div>
       </div>
     `;
+    setEventPosterImage(card.querySelector('.card-img'), event);
+    card.querySelector('.event-details-action').onclick = () => navigateTo('event-details', { id: event.id });
+    card.querySelector('.event-calendar-action').onclick = () => downloadICS(event);
     grid.appendChild(card);
   });
 }
@@ -1001,8 +1194,9 @@ function renderLatestEventsGrid() {
 
   if (latestList.length === 0) {
     grid.innerHTML = `
-      <div style="grid-column: 1/-1; padding: 2rem; text-align: center; background-color: var(--bg-secondary); border-radius: 16px; border: 1px solid var(--border-color)">
-        <p style="color: var(--text-secondary)">No events recently published.</p>
+      <div class="events-empty-state" role="status">
+        <h3>No recently published events</h3>
+        <p>Newly published events will appear here. Check back soon.</p>
       </div>
     `;
     return;
@@ -1011,14 +1205,15 @@ function renderLatestEventsGrid() {
   grid.innerHTML = '';
   latestList.forEach(event => {
     const dept = departments.find(d => d.id === event.department_id);
-    const card = document.createElement('div');
+    const card = document.createElement('article');
     card.className = 'event-card';
-    card.style.cursor = 'pointer';
-    card.onclick = () => navigateTo('event-details', { id: event.id });
+    card.onclick = clickEvent => {
+      if (!clickEvent.target.closest('button, a')) navigateTo('event-details', { id: event.id });
+    };
     card.innerHTML = `
       <div class="card-img-wrapper">
-        <img src="${event.poster_image}" alt="${event.title}" class="card-img" loading="lazy">
-        <span class="card-badge" style="background: var(--accent-gold); color: white;">New</span>
+        <img alt="${event.title}" class="card-img" loading="lazy">
+        <span class="card-badge" style="background: #c2410c; color: white;">New</span>
         <span class="card-dept">${dept ? dept.code : 'RIT'}</span>
       </div>
       <div class="card-body">
@@ -1033,12 +1228,16 @@ function renderLatestEventsGrid() {
             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 2px;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
             ${event.venue}
           </span>
-          <button class="btn btn-outline" style="padding: 0.4rem 0.8rem; border-radius: 8px; font-size: 0.8rem;">
-            Explore
-          </button>
+          <div class="card-actions">
+            <button type="button" class="btn btn-outline event-card-action event-details-action" aria-label="View details for ${event.title}">View Details</button>
+            <button type="button" class="btn btn-outline event-card-action event-calendar-action" aria-label="Add ${event.title} to calendar">Add to calendar</button>
+          </div>
         </div>
       </div>
     `;
+    setEventPosterImage(card.querySelector('.card-img'), event);
+    card.querySelector('.event-details-action').onclick = () => navigateTo('event-details', { id: event.id });
+    card.querySelector('.event-calendar-action').onclick = () => downloadICS(event);
     grid.appendChild(card);
   });
 }
@@ -1051,6 +1250,12 @@ function renderDepartmentsGrid() {
     const card = document.createElement('div');
     card.className = 'dept-card';
     card.onclick = () => navigateTo('department', { id: dept.id });
+    card.setAttribute('role', 'link');
+    card.tabIndex = 0;
+    card.setAttribute('aria-label', `View ${dept.name} department`);
+    card.setAttribute('role', 'link');
+    card.tabIndex = 0;
+    card.setAttribute('aria-label', `View ${dept.name} department`);
     card.innerHTML = `
       <h3>${dept.code}</h3>
       <p>${dept.name}</p>
@@ -1065,6 +1270,7 @@ function renderDepartmentsGrid() {
 
 function renderHeroSlider() {
   const slider = document.getElementById('hero-slider');
+  if (appState.heroInterval) clearInterval(appState.heroInterval);
   const heroList = events.filter(e => e.poster_image && e.status === 'Published').slice(0, 4);
 
   if (heroList.length === 0) {
@@ -1076,7 +1282,7 @@ function renderHeroSlider() {
   const updateHeroDOM = () => {
     const item = heroList[appState.heroIndex];
     slider.innerHTML = `
-      <div class="hero-bg" style="background-image: url('${item.poster_image}')"></div>
+      <div class="hero-bg" style="background-image: url('${getEventPosterUrl(item)}')"></div>
       <div class="hero-overlay"></div>
       <div class="hero-content">
         <span class="hero-badge">Featured College Event</span>
@@ -1091,8 +1297,8 @@ function renderHeroSlider() {
           </button>
         </div>
         <div style="display: flex; gap: 0.5rem; margin-top: 2rem;">
-          ${heroList.map((_, idx) => `
-            <span class="hero-dot ${idx === appState.heroIndex ? 'active' : ''}" data-idx="${idx}" style="display: block; width: ${idx === appState.heroIndex ? '24px' : '8px'}; height: 8px; border-radius: 4px; background-color: ${idx === appState.heroIndex ? 'var(--accent-gold)' : 'rgba(255,255,255,0.4)'}; cursor: pointer; transition: all 0.3s ease;"></span>
+          ${heroList.map((hero, idx) => `
+            <button type="button" class="hero-dot ${idx === appState.heroIndex ? 'active' : ''}" data-idx="${idx}" aria-label="Show featured event ${idx + 1}: ${hero.title}" aria-pressed="${idx === appState.heroIndex}" style="display: flex; align-items: center; justify-content: center; flex: 0 0 24px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer;"><span aria-hidden="true" style="display: block; width: ${idx === appState.heroIndex ? '24px' : '8px'}; height: 8px; border-radius: 4px; background-color: ${idx === appState.heroIndex ? '#c2410c' : 'rgba(255,255,255,0.7)'}; transition: all 0.3s ease;"></span></button>
           `).join('')}
         </div>
       </div>
@@ -1104,7 +1310,7 @@ function renderHeroSlider() {
 
     slider.querySelectorAll('.hero-dot').forEach(dot => {
       dot.onclick = (e) => {
-        appState.heroIndex = parseInt(e.target.getAttribute('data-idx'));
+        appState.heroIndex = parseInt(e.currentTarget.getAttribute('data-idx'));
         updateHeroDOM();
       };
     });
@@ -1113,10 +1319,29 @@ function renderHeroSlider() {
   appState.heroIndex = 0;
   updateHeroDOM();
 
-  appState.heroInterval = setInterval(() => {
-    appState.heroIndex = (appState.heroIndex + 1) % heroList.length;
-    updateHeroDOM();
-  }, 5000);
+  const stopHeroRotation = () => {
+    if (appState.heroInterval) clearInterval(appState.heroInterval);
+    appState.heroInterval = null;
+  };
+  const startHeroRotation = () => {
+    stopHeroRotation();
+    if (heroList.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    appState.heroInterval = setInterval(() => {
+      if (slider.contains(document.activeElement) || slider.matches(':hover')) {
+        stopHeroRotation();
+        return;
+      }
+      appState.heroIndex = (appState.heroIndex + 1) % heroList.length;
+      updateHeroDOM();
+    }, 5000);
+  };
+  slider.addEventListener('focus', stopHeroRotation, true);
+  slider.onmouseenter = stopHeroRotation;
+  slider.addEventListener('blur', event => {
+    if (!slider.contains(event.relatedTarget)) startHeroRotation();
+  }, true);
+  slider.onmouseleave = startHeroRotation;
+  startHeroRotation();
 }
 
 function filterEvents() {
@@ -1135,11 +1360,19 @@ function filterEvents() {
   const filtered = events.filter(e => {
     if (e.status !== 'Published') return false;
 
-    const matchesSearch = searchVal === '' || 
-      e.title.toLowerCase().includes(searchVal) || 
-      e.description.toLowerCase().includes(searchVal) ||
-      (e.faculty_coordinator && e.faculty_coordinator.toLowerCase().includes(searchVal)) ||
-      (e.student_coordinator && e.student_coordinator.toLowerCase().includes(searchVal));
+    const eventDepartment = departments.find(department => department.id === e.department_id);
+    const searchableText = [
+      e.title,
+      e.description,
+      e.venue,
+      e.rules,
+      e.eligibility,
+      e.faculty_coordinator,
+      e.student_coordinator,
+      eventDepartment && eventDepartment.name,
+      eventDepartment && eventDepartment.code
+    ].filter(Boolean).join(' ').toLowerCase();
+    const matchesSearch = searchVal === '' || searchableText.includes(searchVal);
     
     const matchesDept = deptVal === '' || e.department_id === parseInt(deptVal);
     const matchesYear = yearVal === '' || e.academic_year === yearVal;
@@ -1164,6 +1397,8 @@ function filterEvents() {
   });
 
   const hasActiveFilters = searchVal !== '' || deptVal !== '' || yearVal !== '' || catVal !== '' || statusVal !== '' || monthVal !== '' || dateVal !== '';
+  const resetButton = document.getElementById('reset-event-filters');
+  if (resetButton) resetButton.disabled = !hasActiveFilters;
   renderUpcomingEventsGrid(filtered, hasActiveFilters);
 }
 
@@ -1185,7 +1420,7 @@ function loadDepartmentView(deptId) {
   bannerBox.innerHTML = `
     <div class="dept-header-bg" style="background-image: url('${dept.banner_image}')"></div>
     <div class="dept-header-content">
-      <span style="text-transform: uppercase; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.1em; background-color: var(--accent-gold); padding: 0.25rem 0.75rem; border-radius: 50px;">
+      <span style="text-transform: uppercase; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.1em; background-color: #c2410c; padding: 0.25rem 0.75rem; border-radius: 50px;">
         RIT Branch Portal
       </span>
       <h2 style="margin-top: 0.75rem;">${departmentTitle}</h2>
@@ -1218,12 +1453,14 @@ function loadDepartmentView(deptId) {
 
   // Helper to render event card
   const createEventCard = (event) => {
-    const card = document.createElement('div');
+    const card = document.createElement('article');
     card.className = 'event-card';
-    card.onclick = () => navigateTo('event-details', { id: event.id });
+    card.onclick = clickEvent => {
+      if (!clickEvent.target.closest('button, a')) navigateTo('event-details', { id: event.id });
+    };
     card.innerHTML = `
       <div class="card-img-wrapper">
-        <img src="${event.poster_image}" alt="${event.title}" class="card-img" loading="lazy">
+        <img alt="${event.title}" class="card-img" loading="lazy">
         <span class="card-badge">${event.category}</span>
       </div>
       <div class="card-body">
@@ -1238,12 +1475,16 @@ function loadDepartmentView(deptId) {
             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 2px;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
             ${event.venue}
           </span>
-          <button class="btn btn-outline" style="padding: 0.4rem 0.8rem; border-radius: 8px; font-size: 0.8rem;">
-            View Details
-          </button>
+          <div class="card-actions">
+            <button type="button" class="btn btn-outline event-card-action event-details-action" aria-label="View details for ${event.title}">View Details</button>
+            <button type="button" class="btn btn-outline event-card-action event-calendar-action" aria-label="Add ${event.title} to calendar">Add to calendar</button>
+          </div>
         </div>
       </div>
     `;
+    setEventPosterImage(card.querySelector('.card-img'), event);
+    card.querySelector('.event-details-action').onclick = () => navigateTo('event-details', { id: event.id });
+    card.querySelector('.event-calendar-action').onclick = () => downloadICS(event);
     return card;
   };
 
@@ -1253,8 +1494,9 @@ function loadDepartmentView(deptId) {
 
   if (upcoming.length === 0) {
     upcomingGrid.innerHTML = `
-      <div style="grid-column: 1/-1; text-align: center; padding: 3rem; background-color: var(--bg-secondary); border-radius: 16px; border: 1px solid var(--border-color)">
-        <p style="color: var(--text-secondary)">No upcoming events scheduled currently for ${dept.code}.</p>
+      <div class="events-empty-state" role="status">
+        <h3>No upcoming events for ${dept.code}</h3>
+        <p>Check the current academic year, archives, or event calendar for more activity.</p>
       </div>
     `;
   } else {
@@ -1421,7 +1663,7 @@ function loadDepartmentView(deptId) {
     const card = document.createElement('div');
     card.className = 'coordinator-card';
     card.innerHTML = `
-      <div class="coordinator-avatar" style="background: linear-gradient(135deg, var(--accent-gold), #fb923c);">${student.name.charAt(0)}</div>
+      <div class="coordinator-avatar" style="background: linear-gradient(135deg, #c2410c, #9a3412);">${student.name.charAt(0)}</div>
       <h4 class="coordinator-name">${student.name}</h4>
       <div class="coordinator-role" style="color: var(--accent-color);">${student.role}</div>
       ${student.year ? `<p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.5rem;">${student.year}</p>` : ''}
@@ -1546,7 +1788,7 @@ function renderDepartmentGallery(deptEvents) {
   eventsWithImages.forEach(e => {
     // Collect all images to count them
     const imgsCount = e.gallery_images ? e.gallery_images.length : 0;
-    const coverImage = e.poster_image || (e.gallery_images && e.gallery_images[0]) || '';
+    const coverImage = getEventPosterUrl(e) || (e.gallery_images && e.gallery_images[0]) || '';
 
     const folderCard = document.createElement('div');
     folderCard.className = 'gallery-folder-card glass-panel select-none';
@@ -1571,6 +1813,9 @@ function renderDepartmentGallery(deptEvents) {
       appState.activeGalleryEventId = e.id;
       renderDepartmentGallery(deptEvents);
     };
+    folderCard.setAttribute('role', 'button');
+    folderCard.tabIndex = 0;
+    folderCard.setAttribute('aria-label', `Open photo album for ${e.title}`);
 
     folderCard.innerHTML = `
       <div style="position: relative; height: 160px; overflow: hidden; background-color: #f1f5f9;">
@@ -1612,6 +1857,9 @@ function launchLightbox(imgSrc, title, webpSrc = null) {
   // Create dynamic lightbox overlay
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-labelledby', 'lightbox-title');
   overlay.style.zIndex = 3000;
   overlay.onclick = () => overlay.remove();
   
@@ -1621,8 +1869,8 @@ function launchLightbox(imgSrc, title, webpSrc = null) {
         ${webpSrc ? `<source srcset="${webpSrc}" type="image/webp">` : ''}
         <img src="${imgSrc}" alt="${title}" style="max-width: 100%; max-height: 75vh; border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);">
       </picture>
-      <h3 style="color: white; margin-top: 1rem; font-weight: 600; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${title}</h3>
-      <button style="position: absolute; top: -2.5rem; right: 0; background: none; border: none; font-size: 1.5rem; color: white; cursor: pointer;" onclick="this.closest('.modal-overlay').remove()">&times;</button>
+      <h3 id="lightbox-title" style="color: white; margin-top: 1rem; font-weight: 600; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${title}</h3>
+      <button type="button" aria-label="Close image viewer" style="position: absolute; top: -2.5rem; right: 0; background: none; border: none; font-size: 1.5rem; color: white; cursor: pointer;" onclick="this.closest('.modal-overlay').remove()">&times;</button>
     </div>
   `;
   document.body.appendChild(overlay);
@@ -1637,9 +1885,11 @@ function toggleFaq(btn) {
   const isHidden = answer.style.display === 'none' || !answer.style.display;
   if (isHidden) {
     answer.style.display = 'block';
+    btn.setAttribute('aria-expanded', 'true');
     if (icon) icon.style.transform = 'rotate(180deg)';
   } else {
     answer.style.display = 'none';
+    btn.setAttribute('aria-expanded', 'false');
     if (icon) icon.style.transform = 'rotate(0deg)';
   }
 }
@@ -1779,7 +2029,7 @@ function loadEventDetailsView(eventId) {
   const detailsBox = document.getElementById('event-details-content');
   detailsBox.innerHTML = `
     <div class="details-main-card">
-      <img src="${event.poster_image}" alt="${event.title}" class="details-banner" onerror="this.src='https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&auto=format&fit=crop&q=60'">
+      <img alt="${event.title}" class="details-banner">
       <div class="details-body">
         <div class="details-meta-top">
           <span class="badge-tag badge-tag-gold">${event.academic_year}</span>
@@ -1892,11 +2142,11 @@ function loadEventDetailsView(eventId) {
           <div class="faq-accordion" id="event-faq-accordion">
             ${faqsList.map((faq, idx) => `
               <div class="faq-item">
-                <button type="button" class="faq-question" onclick="toggleFaq(this)">
+                <button type="button" class="faq-question" aria-expanded="false" aria-controls="event-faq-answer-${idx}" onclick="toggleFaq(this)">
                   <span>${faq.q}</span>
                   <svg class="faq-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition: transform 0.2s;"><polyline points="6 9 12 15 18 9"/></svg>
                 </button>
-                <div class="faq-answer" style="display: none;">
+                <div class="faq-answer" id="event-faq-answer-${idx}" style="display: none;">
                   ${faq.a}
                 </div>
               </div>
@@ -1916,21 +2166,24 @@ function loadEventDetailsView(eventId) {
           </span>
         </div>
 
-        ${isUpcoming ? `
-          <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+          ${isUpcoming ? `
             <button class="btn btn-primary" id="btn-details-register-modal" style="width: 100%;">
               Register Now
             </button>
-            <button class="btn btn-outline" id="btn-details-calendar" style="width: 100%;">
-              Add to Calendar
-            </button>
+          ` : ''}
+          <button class="btn btn-outline" id="btn-details-calendar" aria-label="Add ${event.title} to calendar" style="width: 100%;">
+            Add to Calendar
+          </button>
+          ${isUpcoming ? `
             <button class="btn btn-outline" id="btn-details-brochure" style="width: 100%; border-color: var(--accent-gold); color: var(--accent-gold);">
               Download Brochure
             </button>
-          </div>
-        ` : `
+          ` : ''}
+        </div>
+        ${!isUpcoming ? `
           <p style="font-size: 0.85rem; color: var(--text-muted)">This event is completed. Public registration desk closed.</p>
-        `}
+        ` : ''}
       </div>
 
       <div class="info-sidebar-widget">
@@ -2011,6 +2264,7 @@ function loadEventDetailsView(eventId) {
       </div>
     </div>
   `;
+  setEventPosterImage(detailsBox.querySelector('.details-banner'), event);
 
   // Bind Downloads Center buttons
   const docBrochureBtn = document.getElementById('btn-details-brochure-doc');
@@ -2021,6 +2275,7 @@ function loadEventDetailsView(eventId) {
   if (docRulebookBtn) {
     docRulebookBtn.onclick = () => downloadRulebookPDF(event);
   }
+  document.getElementById('btn-details-calendar').onclick = () => downloadICS(event);
 
   // Bind Actions if upcoming
   if (isUpcoming) {
@@ -2030,10 +2285,6 @@ function loadEventDetailsView(eventId) {
       } else {
         openRegistrationModal(event);
       }
-    };
-
-    document.getElementById('btn-details-calendar').onclick = () => {
-      downloadICS(event);
     };
 
     document.getElementById('btn-details-brochure').onclick = () => {
@@ -2167,32 +2418,68 @@ async function downloadRulebookPDF(event) {
 
 // Download event calendar invite (.ics)
 function downloadICS(event) {
-  const formattedDate = event.event_date.replace(/-/g, '');
-  const titleClean = event.title.replace(/,/g, '\\,');
-  const descClean = event.description.substring(0, 100).replace(/,/g, '\\,') + '...';
+  const dateParts = String(event.event_date || '').slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!dateParts) {
+    showToast('Could not create calendar invite: event date is invalid.');
+    return;
+  }
+  const [, year, month, day] = dateParts;
+  const dateCheck = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  if (dateCheck.getUTCFullYear() !== Number(year) || dateCheck.getUTCMonth() !== Number(month) - 1 || dateCheck.getUTCDate() !== Number(day)) {
+    showToast('Could not create calendar invite: event date is invalid.');
+    return;
+  }
 
-  const icsText = [
+  const timeValue = String(event.event_time || '').trim();
+  const timeParts = timeValue.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (timeValue && (!timeParts || Number(timeParts[1]) > 23 || Number(timeParts[2]) > 59 || Number(timeParts[3] || 0) > 59)) {
+    showToast('Could not create calendar invite: event time is invalid.');
+    return;
+  }
+
+  const escapeIcsText = value => String(value || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\r\n|\n|\r/g, '\\n')
+    .replace(/,/g, '\\,')
+    .replace(/;/g, '\\;');
+  const formatUtcDate = date => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const calendarLines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
+    'PRODID:-//RIT//Central Event Portal//EN',
+    'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
-    `SUMMARY:${titleClean}`,
-    `DESCRIPTION:${descClean}`,
-    `LOCATION:${event.venue}`,
-    `DTSTART:${formattedDate}T090000`,
-    `DTEND:${formattedDate}T170000`,
-    'END:VEVENT',
-    'END:VCALENDAR'
-  ].join('\r\n');
+    `UID:${escapeIcsText(event.id || event.title)}@rit-event-portal`,
+    `DTSTAMP:${formatUtcDate(new Date())}`,
+    `SUMMARY:${escapeIcsText(event.title)}`,
+    `DESCRIPTION:${escapeIcsText(event.description)}`,
+    `LOCATION:${escapeIcsText(event.venue)}`
+  ];
+
+  if (timeParts) {
+    const localStart = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(timeParts[1]), Number(timeParts[2]), Number(timeParts[3] || 0));
+    const startUtc = new Date(localStart - (5 * 60 + 30) * 60 * 1000);
+    calendarLines.push(`DTSTART:${formatUtcDate(startUtc)}`);
+    calendarLines.push(`DTEND:${formatUtcDate(new Date(startUtc.getTime() + 60 * 60 * 1000))}`);
+  } else {
+    const nextDay = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day) + 1));
+    const formatDate = date => date.toISOString().slice(0, 10).replace(/-/g, '');
+    calendarLines.push(`DTSTART;VALUE=DATE:${formatDate(dateCheck)}`);
+    calendarLines.push(`DTEND;VALUE=DATE:${formatDate(nextDay)}`);
+  }
+  calendarLines.push('END:VEVENT', 'END:VCALENDAR');
+
+  const icsText = calendarLines.join('\r\n');
 
   const blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${event.title.replace(/\s+/g, '_')}_Schedule.ics`;
+  a.download = `${event.title.replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_')}_Schedule.ics`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   showToast("ICS calendar invite downloaded!");
 }
 
@@ -2333,6 +2620,8 @@ function renderGlobalCalendar() {
     const cellDateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     const cell = document.createElement('div');
     cell.className = 'cal-day-cell';
+    cell.setAttribute('role', 'group');
+    cell.setAttribute('aria-label', new Date(year, month, day).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }));
     
     // Check if cell matches "today" context
     if (year === todayDateObj.getFullYear() && month === todayDateObj.getMonth() && day === todayDateObj.getDate()) {
@@ -2350,10 +2639,12 @@ function renderGlobalCalendar() {
     const eventsList = cell.querySelector('.cal-events-list');
     
     dayEvents.forEach(evt => {
-      const badge = document.createElement('div');
+      const badge = document.createElement('button');
+      badge.type = 'button';
       badge.className = `cal-event-badge ${evt.category === 'Technical' ? 'cal-badge-tech' : 'cal-badge-nontech'}`;
       badge.innerText = evt.title;
       badge.title = `${evt.title} (${evt.category})`;
+      badge.setAttribute('aria-label', `View details for ${evt.title}`);
       badge.onclick = (e) => {
         e.stopPropagation();
         navigateTo('event-details', { id: evt.id });
@@ -2843,17 +3134,17 @@ function loadDashboardTable() {
       <td>
         <div class="actions-cell" style="justify-content: center">
           ${appState.user.role === 'super_admin' && e.status === 'Pending Approval' ? `
-            <button class="icon-btn btn-row-approve" title="Approve & Publish Event" style="color: var(--success-color);">
+            <button type="button" class="icon-btn btn-row-approve" aria-label="Approve ${e.title}" title="Approve & Publish Event" style="color: var(--success-color);">
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
             </button>
-            <button class="icon-btn btn-row-reject" title="Reject Submission with Feedback" style="color: var(--error-color);">
+            <button type="button" class="icon-btn btn-row-reject" aria-label="Reject ${e.title}" title="Reject Submission with Feedback" style="color: var(--error-color);">
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           ` : ''}
-          <button class="icon-btn icon-btn-edit btn-row-edit" title="Edit Event">
+          <button type="button" class="icon-btn icon-btn-edit btn-row-edit" aria-label="Edit ${e.title}" title="Edit Event">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
           </button>
-          <button class="icon-btn icon-btn-delete btn-row-delete" title="Delete Event">
+          <button type="button" class="icon-btn icon-btn-delete btn-row-delete" aria-label="Delete ${e.title}" title="Delete Event">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
           </button>
         </div>
@@ -4003,8 +4294,10 @@ function clearAllNotifications() {
 
 function toggleNotifDropdown() {
   const dropdown = document.getElementById('notif-dropdown');
+  const button = document.getElementById('notif-btn');
   if (dropdown) {
     dropdown.classList.toggle('hidden');
+    if (button) button.setAttribute('aria-expanded', String(!dropdown.classList.contains('hidden')));
   }
 }
 
@@ -4012,6 +4305,7 @@ function closeNotifDropdown() {
   const dropdown = document.getElementById('notif-dropdown');
   if (dropdown && !dropdown.classList.contains('hidden')) {
     dropdown.classList.add('hidden');
+    document.getElementById('notif-btn').setAttribute('aria-expanded', 'false');
   }
 }
 
@@ -4339,6 +4633,7 @@ function handleLogout() {
 // --- 10. PORTAL INITIALIZATION & LIFE HOOKS ---
 
 document.addEventListener('DOMContentLoaded', () => {
+  initializeAccessibleModals();
   // Sync databases structures
   initDatabase();
 
@@ -4350,6 +4645,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('sun-icon').classList.remove('hidden');
     document.getElementById('moon-icon').classList.add('hidden');
   }
+  const updateThemeToggleLabel = () => {
+    document.getElementById('theme-toggle').setAttribute('aria-label', `Switch to ${appState.darkMode ? 'light' : 'dark'} theme`);
+  };
+  updateThemeToggleLabel();
 
   document.getElementById('theme-toggle').onclick = () => {
     appState.darkMode = !appState.darkMode;
@@ -4364,6 +4663,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('sun-icon').classList.add('hidden');
       document.getElementById('moon-icon').classList.remove('hidden');
     }
+    updateThemeToggleLabel();
   };
 
   // Session retrieval
@@ -4391,8 +4691,51 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 100);
   };
 
+  const navbar = document.querySelector('.navbar');
+  const mobileNavToggle = document.getElementById('mobile-nav-toggle');
+  const navLinks = document.getElementById('main-nav-links');
+  const setMobileNavOpen = isOpen => {
+    navbar.classList.toggle('menu-open', isOpen);
+    mobileNavToggle.setAttribute('aria-expanded', String(isOpen));
+    mobileNavToggle.setAttribute('aria-label', isOpen ? 'Close navigation menu' : 'Open navigation menu');
+  };
+
+  mobileNavToggle.onclick = () => setMobileNavOpen(!navbar.classList.contains('menu-open'));
+  document.addEventListener('keydown', event => {
+    const target = event.target instanceof Element
+      ? event.target.closest('.nav-item[role="link"], .dept-card[role="link"], .gallery-folder-card[role="button"]')
+      : null;
+    if (!target) return;
+    if (event.key === 'Enter' || (target.getAttribute('role') === 'button' && event.key === ' ')) {
+      event.preventDefault();
+      target.click();
+    }
+  });
+  navLinks.addEventListener('click', event => {
+    if (event.target.closest('.nav-item')) setMobileNavOpen(false);
+  });
+  document.addEventListener('click', event => {
+    if (navbar.classList.contains('menu-open') && !navbar.contains(event.target)) {
+      setMobileNavOpen(false);
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && navbar.classList.contains('menu-open')) {
+      setMobileNavOpen(false);
+      mobileNavToggle.focus();
+    }
+  });
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 768 && navbar.classList.contains('menu-open')) {
+      setMobileNavOpen(false);
+    }
+  });
+
   // Header Nav listeners
-  document.getElementById('nav-logo').onclick = () => navigateTo('home');
+  document.getElementById('nav-logo').onclick = () => {
+    setMobileNavOpen(false);
+    navigateTo('home');
+  };
   document.getElementById('nav-home').onclick = () => navigateTo('home');
   document.getElementById('nav-upcoming-link').onclick = () => scrollToSection('sec-upcoming', 'nav-upcoming-link');
   document.getElementById('nav-calendar-link').onclick = () => scrollToSection('sec-calendar', 'nav-calendar-link');
