@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rit-event-portal-v14';
+const CACHE_NAME = 'rit-event-portal-v15';
 const ASSETS = [
   './',
   './index.html',

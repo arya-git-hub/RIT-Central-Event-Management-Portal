@@ -23,11 +23,6 @@ const DEFAULT_DEPARTMENTS = [
   { id: 17, name: 'Diploma (Polytechnic) Wing', code: 'DIPLOMA', banner_image: 'https://images.unsplash.com/photo-1581092335397-9583fe92d232?w=1200&auto=format&fit=crop&q=80', description: 'Comprehensive polytechnic engineering education imparting hands-on technical skills, workshop mastery, and practical industrial training.' }
 ];
 
-const DEFAULT_USERS = [
-  { id: 1, username: 'superadmin', password: 'admin123', department_id: null, role: 'super_admin', full_name: 'Dr. P. V. Kulkarni (Director)' },
-  { id: 2, username: 'cseadmin', password: 'cse123', department_id: 1, role: 'dept_admin', full_name: 'Prof. Amit Patil (CSE HOD)' }
-];
-
 const DEFAULT_EVENTS = [
   {
     id: 1,
@@ -455,6 +450,10 @@ let achievements = [];
 let notifications = [];
 let visitorStats = [];
 
+function sanitizeClientUsers(userList) {
+  return userList.map(({ password, ...user }) => user);
+}
+
 // App runtime states
 function getLocalDateString(date = new Date()) {
   const year = date.getFullYear();
@@ -522,11 +521,6 @@ let trafficChartInstance = null;
 
 function updateBackendStatus(isOnline) {
   appState.isApiConnected = isOnline;
-}
-
-function isLocalStandaloneEnvironment() {
-  return window.location.protocol === 'file:'
-    || ['localhost', '127.0.0.1'].includes(window.location.hostname);
 }
 
 const apiService = {
@@ -642,7 +636,7 @@ function initDatabase() {
     localStorage.setItem('rit_departments', JSON.stringify(DEFAULT_DEPARTMENTS));
   }
   if (!localStorage.getItem('rit_users')) {
-    localStorage.setItem('rit_users', JSON.stringify(DEFAULT_USERS));
+    localStorage.setItem('rit_users', JSON.stringify([]));
   }
   if (!localStorage.getItem('rit_events')) {
     localStorage.setItem('rit_events', JSON.stringify(DEFAULT_EVENTS));
@@ -662,7 +656,8 @@ function initDatabase() {
 
   // Load from local storage into application memory
   departments = JSON.parse(localStorage.getItem('rit_departments'));
-  users = JSON.parse(localStorage.getItem('rit_users'));
+  users = sanitizeClientUsers(JSON.parse(localStorage.getItem('rit_users')));
+  localStorage.setItem('rit_users', JSON.stringify(users));
   events = JSON.parse(localStorage.getItem('rit_events'));
   registrations = JSON.parse(localStorage.getItem('rit_registrations'));
   auditLogs = JSON.parse(localStorage.getItem('rit_audit_logs'));
@@ -673,7 +668,10 @@ function initDatabase() {
 
 function syncLocalStorage(key) {
   if (key === 'departments' || !key) localStorage.setItem('rit_departments', JSON.stringify(departments));
-  if (key === 'users' || !key) localStorage.setItem('rit_users', JSON.stringify(users));
+  if (key === 'users' || !key) {
+    users = sanitizeClientUsers(users);
+    localStorage.setItem('rit_users', JSON.stringify(users));
+  }
   if (key === 'events' || !key) localStorage.setItem('rit_events', JSON.stringify(events));
   if (key === 'registrations' || !key) localStorage.setItem('rit_registrations', JSON.stringify(registrations));
   if (key === 'audit_logs' || !key) localStorage.setItem('rit_audit_logs', JSON.stringify(auditLogs));
@@ -3561,11 +3559,17 @@ function loadAdminsPane() {
 }
 
 function openAdminModal(mode, usr = null) {
+  if (!appState.isApiConnected) {
+    showDashboardAlert('danger', 'Coordinator accounts can only be managed while connected to the portal API.');
+    return;
+  }
+
   const modal = document.getElementById('admin-modal');
   const modalTitle = document.getElementById('admin-modal-title');
   const name = document.getElementById('admin-form-name');
   const usernameInput = document.getElementById('admin-form-user');
   const pass = document.getElementById('admin-form-pass');
+  const passHint = document.getElementById('admin-form-pass-hint');
   const role = document.getElementById('admin-form-role');
   const deptSelect = document.getElementById('admin-form-dept');
   const deptGroup = document.getElementById('admin-form-dept-group');
@@ -3594,6 +3598,9 @@ function openAdminModal(mode, usr = null) {
     usernameInput.value = '';
     usernameInput.disabled = false;
     pass.value = '';
+    pass.required = true;
+    pass.placeholder = 'Use at least 12 characters';
+    passHint.textContent = 'Use at least 12 characters.';
     role.value = 'dept_admin';
     deptGroup.classList.remove('hidden');
   } else {
@@ -3602,7 +3609,10 @@ function openAdminModal(mode, usr = null) {
     name.value = usr.full_name;
     usernameInput.value = usr.username;
     usernameInput.disabled = true; // Username is primary key identification credential
-    pass.value = usr.password;
+    pass.value = '';
+    pass.required = false;
+    pass.placeholder = 'Leave blank to keep the current password';
+    passHint.textContent = 'Leave blank to keep the current password, or enter at least 12 characters to reset it.';
     role.value = usr.role;
     
     if (usr.role === 'super_admin') {
@@ -3618,13 +3628,24 @@ function openAdminModal(mode, usr = null) {
 
 document.getElementById('admin-form').onsubmit = async (e) => {
   e.preventDefault();
+  if (!appState.isApiConnected) {
+    showDashboardAlert('danger', 'Coordinator accounts can only be managed while connected to the portal API.');
+    return;
+  }
+
   const nameVal = document.getElementById('admin-form-name').value.trim();
   const userVal = document.getElementById('admin-form-user').value.trim();
-  const passVal = document.getElementById('admin-form-pass').value.trim();
+  const passVal = document.getElementById('admin-form-pass').value;
   const roleVal = document.getElementById('admin-form-role').value;
   const deptIdVal = roleVal === 'super_admin' ? null : parseInt(document.getElementById('admin-form-dept').value);
 
   if (activeAdminEditId === null) {
+    if (passVal.length < 12) {
+      showDashboardAlert('danger', 'Passwords must be at least 12 characters long.');
+      document.getElementById('admin-form-pass').focus();
+      return;
+    }
+
     // Duplicate check
     if (users.some(u => u.username === userVal)) {
       alert("Username already exists. Please pick another one.");
@@ -3638,27 +3659,21 @@ document.getElementById('admin-form').onsubmit = async (e) => {
       role: roleVal,
       full_name: nameVal
     };
-    if (appState.isApiConnected) {
-      try {
-        const response = await apiService.request('/auth/register', {
-          method: 'POST',
-          body: JSON.stringify(userData)
-        });
-        users.push({
-          id: response.user.id,
-          username: response.user.username,
-          password: '',
-          department_id: response.user.departmentId,
-          role: response.user.role,
-          full_name: response.user.fullName
-        });
-      } catch (error) {
-        showDashboardAlert('danger', `Admin account was not saved: ${error.message}`);
-        return;
-      }
-    } else {
-      const newId = users.length > 0 ? Math.max(...users.map(u => u.id)) + 1 : 1;
-      users.push({ id: newId, ...userData });
+    try {
+      const response = await apiService.request('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(userData)
+      });
+      users.push({
+        id: response.user.id,
+        username: response.user.username,
+        department_id: response.user.departmentId,
+        role: response.user.role,
+        full_name: response.user.fullName
+      });
+    } catch (error) {
+      showDashboardAlert('danger', `Admin account was not saved: ${error.message}`);
+      return;
     }
     syncLocalStorage('users');
     addAuditLog('Created Coordinator Account', 'N/A', `${userVal} (${nameVal})`);
@@ -3669,29 +3684,31 @@ document.getElementById('admin-form').onsubmit = async (e) => {
       const beforeStr = `${users[idx].full_name} (${users[idx].role})`;
       const userData = {
         full_name: nameVal,
-        password: passVal,
         role: roleVal,
         department_id: deptIdVal
       };
-      if (appState.isApiConnected) {
-        try {
-          await apiService.request(`/auth/users/${activeAdminEditId}`, {
-            method: 'PUT',
-            body: JSON.stringify(userData)
-          });
-          users[idx] = {
-            ...users[idx],
-            full_name: nameVal,
-            password: '',
-            role: roleVal,
-            department_id: deptIdVal
-          };
-        } catch (error) {
-          showDashboardAlert('danger', `Admin account was not updated: ${error.message}`);
+      if (passVal) {
+        if (passVal.length < 12) {
+          showDashboardAlert('danger', 'Passwords must be at least 12 characters long.');
+          document.getElementById('admin-form-pass').focus();
           return;
         }
-      } else {
-        users[idx] = { ...users[idx], ...userData };
+        userData.password = passVal;
+      }
+      try {
+        await apiService.request(`/auth/users/${activeAdminEditId}`, {
+          method: 'PUT',
+          body: JSON.stringify(userData)
+        });
+        users[idx] = {
+          ...users[idx],
+          full_name: nameVal,
+          role: roleVal,
+          department_id: deptIdVal
+        };
+      } catch (error) {
+        showDashboardAlert('danger', `Admin account was not updated: ${error.message}`);
+        return;
       }
       syncLocalStorage('users');
       addAuditLog('Updated Coordinator Account', beforeStr, `${userVal} (${nameVal})`);
@@ -3704,6 +3721,11 @@ document.getElementById('admin-form').onsubmit = async (e) => {
 };
 
 async function deleteAdmin(id) {
+  if (!appState.isApiConnected) {
+    showDashboardAlert('danger', 'Coordinator accounts can only be managed while connected to the portal API.');
+    return;
+  }
+
   // Prevent deleting oneself
   if (appState.user && appState.user.id === id) {
     alert("Self deletion is prohibited for security compliance.");
@@ -3912,7 +3934,7 @@ async function exportRegistrationsToPDF(list, event) {
 document.getElementById('btn-backup-db').onclick = () => {
   const dbSnapshot = {
     departments: departments,
-    users: users,
+    users: sanitizeClientUsers(users),
     events: events,
     registrations: registrations,
     auditLogs: auditLogs
@@ -3945,7 +3967,7 @@ document.getElementById('db-restore-file').onchange = (event) => {
       if (data.departments && data.users && data.events && data.registrations && data.auditLogs) {
         // Overwrite memory variables
         departments = data.departments;
-        users = data.users;
+        users = sanitizeClientUsers(data.users);
         events = data.events;
         registrations = data.registrations;
         auditLogs = data.auditLogs;
@@ -4560,8 +4582,10 @@ function showDashboardAlert(type, text) {
 async function handleLoginSubmit(e) {
   e.preventDefault();
   const userVal = document.getElementById('username').value.trim();
-  const passVal = document.getElementById('password').value.trim();
+  const passVal = document.getElementById('password').value;
   const errorBox = document.getElementById('login-error');
+  const submitButton = e.currentTarget.querySelector('button[type="submit"]');
+  const submitButtonText = submitButton.textContent;
 
   errorBox.classList.add('hidden');
 
@@ -4569,81 +4593,65 @@ async function handleLoginSubmit(e) {
     await apiService.checkHealth();
   }
 
-  if (!appState.isApiConnected && !isLocalStandaloneEnvironment()) {
-    errorBox.innerText = 'The live database is unavailable. Sign-in and admin changes are disabled until the API reconnects.';
+  if (!appState.isApiConnected) {
+    errorBox.innerText = 'The portal API is unavailable. Admin sign-in is disabled while offline.';
     errorBox.classList.remove('hidden');
     return;
   }
 
-  let user;
-  if (appState.isApiConnected) {
-    try {
-      const result = await apiService.request('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ username: userVal, password: passVal })
-      });
-      appState.authToken = result.token;
-      sessionStorage.setItem('rit_token', result.token);
-      user = result.user;
-
-      events = await apiService.request('/events');
-      syncLocalStorage('events');
-
-      if (user.role === 'super_admin') {
-        const remoteUsers = await apiService.request('/auth/users');
-        users = remoteUsers.map(remoteUser => ({
-          id: remoteUser.id,
-          username: remoteUser.username,
-          full_name: remoteUser.fullName,
-          role: remoteUser.role,
-          department_id: remoteUser.departmentId
-        }));
-        syncLocalStorage('users');
-      }
-
-      const visibleEvents = user.role === 'super_admin'
-        ? events
-        : events.filter(event => event.department_id === user.departmentId);
-      const registrationLists = await Promise.all(
-        visibleEvents.map(event => apiService.request(`/registrations/event/${event.id}`))
-      );
-      registrations = registrationLists.flat();
-      syncLocalStorage('registrations');
-    } catch (error) {
-      errorBox.innerText = error.message;
-      errorBox.classList.remove('hidden');
-      return;
+  submitButton.disabled = true;
+  submitButton.textContent = 'Signing in...';
+  try {
+    const result = await apiService.request('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: userVal, password: passVal })
+    });
+    if (!result || !result.token || !result.user) {
+      throw new Error('The authentication service returned an invalid response.');
     }
-  } else {
-    const foundUser = users.find(u => u.username === userVal && u.password === passVal)
-      || DEFAULT_USERS.find(u => u.username === userVal && u.password === passVal);
-    if (foundUser) {
-      const dept = departments.find(d => d.id === foundUser.department_id);
-      user = {
-        id: foundUser.id,
-        username: foundUser.username,
-        fullName: foundUser.full_name,
-        role: foundUser.role,
-        departmentId: foundUser.department_id,
-        departmentName: dept ? dept.name : null,
-        departmentCode: dept ? dept.code : null
-      };
-    }
-    appState.authToken = null;
-    sessionStorage.removeItem('rit_token');
-  }
 
-  if (user) {
+    appState.authToken = result.token;
+    sessionStorage.setItem('rit_token', result.token);
+    const user = result.user;
+
+    events = await apiService.request('/events');
+    syncLocalStorage('events');
+
+    if (user.role === 'super_admin') {
+      const remoteUsers = await apiService.request('/auth/users');
+      users = remoteUsers.map(remoteUser => ({
+        id: remoteUser.id,
+        username: remoteUser.username,
+        full_name: remoteUser.fullName,
+        role: remoteUser.role,
+        department_id: remoteUser.departmentId
+      }));
+      syncLocalStorage('users');
+    }
+
+    const visibleEvents = user.role === 'super_admin'
+      ? events
+      : events.filter(event => event.department_id === user.departmentId);
+    const registrationLists = await Promise.all(
+      visibleEvents.map(event => apiService.request(`/registrations/event/${event.id}`))
+    );
+    registrations = registrationLists.flat();
+    syncLocalStorage('registrations');
+
     appState.user = user;
-    sessionStorage.setItem('rit_user', JSON.stringify(appState.user));
-
     document.getElementById('nav-dashboard').classList.remove('hidden');
     document.getElementById('nav-login').classList.add('hidden');
     addAuditLog('User Logged In');
     navigateTo('dashboard');
-  } else {
-    errorBox.innerText = 'Invalid username or password.';
+  } catch (error) {
+    appState.user = null;
+    appState.authToken = null;
+    sessionStorage.removeItem('rit_token');
+    errorBox.innerText = error.message;
     errorBox.classList.remove('hidden');
+  } finally {
+    submitButton.disabled = false;
+    submitButton.textContent = submitButtonText;
   }
 }
 
@@ -4654,7 +4662,6 @@ function handleLogout() {
   
   appState.user = null;
   appState.authToken = null;
-  sessionStorage.removeItem('rit_user');
   sessionStorage.removeItem('rit_token');
 
   // Toggle header menus
@@ -4745,13 +4752,8 @@ document.addEventListener('DOMContentLoaded', () => {
     updateThemeToggleLabel();
   };
 
-  // Session retrieval
-  const cachedSession = sessionStorage.getItem('rit_user');
-  if (cachedSession) {
-    appState.user = JSON.parse(cachedSession);
-    document.getElementById('nav-dashboard').classList.remove('hidden');
-    document.getElementById('nav-login').classList.add('hidden');
-  }
+  // Remove legacy user data; cached profile objects are not authentication proof.
+  sessionStorage.removeItem('rit_user');
 
   const scrollToSection = (sectionId, navLinkId) => {
     if (appState.activeView !== 'home') {
@@ -4899,8 +4901,36 @@ document.addEventListener('DOMContentLoaded', () => {
     console.warn("Could not replace initial history state:", e);
   }
 
-  // Check backend server availability
-  apiService.checkHealth();
+  // Check the backend and validate any saved bearer token before restoring admin UI.
+  const restoreAuthenticatedSession = async () => {
+    const hasSavedToken = Boolean(appState.authToken);
+    const isApiAvailable = await apiService.checkHealth();
+    if (!hasSavedToken) return;
+
+    if (!isApiAvailable) {
+      appState.authToken = null;
+      sessionStorage.removeItem('rit_token');
+      return;
+    }
+
+    try {
+      const user = await apiService.request('/auth/me');
+      if (!user || !user.id || !user.role) {
+        throw new Error('The authentication service returned an invalid session.');
+      }
+
+      appState.user = user;
+      document.getElementById('nav-dashboard').classList.remove('hidden');
+      document.getElementById('nav-login').classList.add('hidden');
+    } catch (error) {
+      appState.user = null;
+      appState.authToken = null;
+      sessionStorage.removeItem('rit_token');
+      console.warn('Saved session could not be verified:', error.message);
+      showToast('Your session expired. Please sign in again.');
+    }
+  };
+  restoreAuthenticatedSession();
 
   // Launch Home View
   navigateTo('home', {}, false);

@@ -478,24 +478,9 @@
                     <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Sign In to
                         Dashboard</button>
                 </form>
-                <div
-                    style="margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border-color); fontSize: 0.8rem; color: var(--text-secondary);">
-                    <div
-                        style="display: flex; align-items: center; gap: 0.25rem; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.8rem;">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                            style="color: var(--accent-gold);">
-                            <circle cx="12" cy="12" r="10" />
-                            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                            <line x1="12" y1="17" x2="12.01" y2="17" />
-                        </svg>
-                        Demo Admin Credentials (Database Seed)
-                    </div>
-                    <ul style="padding-left: 1.25rem; line-height: 1.4; font-size: 0.8rem; list-style-type: disc;">
-                        <li><strong>Super Admin:</strong> superadmin / admin123</li>
-                        <li><strong>Department Admin (CSE HOD):</strong> cseadmin / cse123</li>
-                    </ul>
-                </div>
+                <p class="login-security-note">
+                    Coordinator sign-in requires the portal API. Local demo credentials are not accepted.
+                </p>
             </div>
         </section>
 
@@ -1254,8 +1239,12 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">Password *</label>
-                    <input type="password" id="admin-form-pass" placeholder="Enter secure password" class="form-control"
-                        required>
+                    <input type="password" id="admin-form-pass" autocomplete="new-password" minlength="12"
+                        aria-describedby="admin-form-pass-hint" placeholder="Use at least 12 characters"
+                        class="form-control" required>
+                    <small id="admin-form-pass-hint" class="form-hint">
+                        Use at least 12 characters.
+                    </small>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Role Category *</label>
