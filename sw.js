@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rit-event-portal-v15';
+const CACHE_NAME = 'rit-event-portal-v16';
 const ASSETS = [
   './',
   './index.html',
@@ -31,23 +31,20 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
-  // Only cache GET requests
   if (event.request.method !== 'GET') return;
-  if (new URL(event.request.url).pathname.startsWith('/api/')) return;
-  
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+
+  // Network-first so fresh deployments are served immediately, with cache fallback offline
   event.respondWith(
-    caches.match(event.request)
-      .then(cachedResponse => {
-        if (cachedResponse) {
-          // Fetch updated version in the background (Stale-While-Revalidate)
-          fetch(event.request).then(networkResponse => {
-            if (networkResponse.status === 200) {
-              caches.open(CACHE_NAME).then(cache => cache.put(event.request, networkResponse));
-            }
-          }).catch(() => {/* Ignore network errors offline */});
-          return cachedResponse;
+    fetch(event.request)
+      .then(networkResponse => {
+        if (networkResponse && networkResponse.status === 200) {
+          const responseCopy = networkResponse.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, responseCopy));
         }
-        return fetch(event.request);
+        return networkResponse;
       })
+      .catch(() => caches.match(event.request))
   );
 });
