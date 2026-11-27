@@ -1,10 +1,13 @@
 const path = require('path');
+const dns = require('node:dns');
 const dotenv = require('dotenv');
 const mongoose = require('mongoose');
 
-// Load .env from project root first, then server/.env if present
-dotenv.config();
-dotenv.config({ path: path.join(__dirname, '.env') });
+// Load .env from project root first, then server/.env if present (skipped in unit tests)
+if (process.env.NODE_ENV !== 'test') {
+  dotenv.config();
+  dotenv.config({ path: path.join(__dirname, '.env') });
+}
 
 function getMongoUri() {
   const rawUri = process.env.MONGODB_URI;
@@ -50,12 +53,20 @@ async function connectDB() {
   const uri = getMongoUri();
 
   if (!cached.promise) {
+    const connectOptions = {
+      bufferCommands: false,
+      serverSelectionTimeoutMS: 10000
+    };
     cached.promise = mongoose
-      .connect(uri, {
-        bufferCommands: false,
-        serverSelectionTimeoutMS: 10000
-      })
-      .then((mongooseInstance) => mongooseInstance);
+      .connect(uri, connectOptions)
+      .catch(async (error) => {
+        // Some Windows/ISP DNS resolvers refuse SRV lookups for mongodb+srv:// URIs.
+        if (error && error.syscall === 'querySrv' && error.code === 'ECONNREFUSED') {
+          dns.setServers(['8.8.8.8', '1.1.1.1']);
+          return mongoose.connect(uri, connectOptions);
+        }
+        throw error;
+      });
   }
 
   try {

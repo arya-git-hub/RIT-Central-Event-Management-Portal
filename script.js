@@ -3878,6 +3878,22 @@ function openEventModal(mode, event = null) {
   const modal = document.getElementById('event-modal');
   const modalTitle = document.getElementById('modal-title');
   const submitBtn = document.getElementById('form-submit-btn');
+  const deptSelect = document.getElementById('form-dept');
+
+  deptSelect.innerHTML = '';
+  if (departments.length === 0) {
+    const emptyOption = document.createElement('option');
+    emptyOption.value = '';
+    emptyOption.innerText = 'No departments found — add one in Departments first';
+    deptSelect.appendChild(emptyOption);
+  } else {
+    departments.forEach(d => {
+      const option = document.createElement('option');
+      option.value = d.id;
+      option.innerText = d.name;
+      deptSelect.appendChild(option);
+    });
+  }
 
   if (mode === 'add') {
     modalTitle.innerText = 'Create New Event';

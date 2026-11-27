@@ -1,6 +1,8 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
+process.env.NODE_ENV = 'test';
+
 const User = require('../models/User');
 const Event = require('../models/Event');
 const Department = require('../models/Department');

@@ -4,8 +4,10 @@ const path = require('path');
 const morgan = require('morgan');
 const dotenv = require('dotenv');
 
-dotenv.config();
-dotenv.config({ path: path.join(__dirname, '.env') });
+if (process.env.NODE_ENV !== 'test') {
+  dotenv.config();
+  dotenv.config({ path: path.join(__dirname, '.env') });
+}
 
 const { connectDB, mongoose } = require('./db');
 const { apiRateLimiter, loginRateLimiter } = require('./middleware/rateLimit');
@@ -95,24 +97,26 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Start Server
-if (require.main === module && process.env.NODE_ENV !== 'test') {
-  async function startServer() {
-    try {
-      await connectDB();
-      app.listen(PORT, () => {
-        console.log('================================================================');
-        console.log('RIT Central Event Management Portal - Backend Server Running');
-        console.log(`REST API URL: http://localhost:${PORT}/api`);
-        console.log(`Health Check: http://localhost:${PORT}/api/health`);
-        console.log('================================================================');
-      });
-    } catch (error) {
-      console.error('Could not connect to MongoDB:', error.message);
-      process.exit(1);
-    }
+async function startServer() {
+  try {
+    await connectDB();
+    return app.listen(PORT, () => {
+      console.log('================================================================');
+      console.log('RIT Central Event Management Portal - Backend Server Running');
+      console.log(`REST API URL: http://localhost:${PORT}/api`);
+      console.log(`Health Check: http://localhost:${PORT}/api/health`);
+      console.log('================================================================');
+    });
+  } catch (error) {
+    console.error('Could not connect to MongoDB:', error.message);
+    process.exit(1);
   }
+}
 
+app.startServer = startServer;
+
+// Start Server when executed directly
+if (require.main === module && process.env.NODE_ENV !== 'test') {
   startServer();
 }
 
