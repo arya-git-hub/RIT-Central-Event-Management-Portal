@@ -1,15 +1,27 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const router = express.Router();
-const prisma = require('../db');
-const { JWT_SECRET, authenticateToken, requireSuperAdmin, requireDeptAdminOrSuperAdmin } = require('../middleware/auth');
 
-// GET /api/events - List events with powerful filtering & search
+const Event = require('../models/Event');
+const Department = require('../models/Department');
+const Registration = require('../models/Registration');
+const AuditLog = require('../models/AuditLog');
+const Notification = require('../models/Notification');
+const { getJwtSecret, authenticateToken, requireSuperAdmin, requireDeptAdminOrSuperAdmin } = require('../middleware/auth');
+const { findByIdOrNumericId, resolveDepartment, escapeRegex } = require('../utils/resolveDocument');
+
+function serializeValue(val) {
+  if (val === undefined || val === null || val === '') return null;
+  return typeof val === 'object' ? JSON.stringify(val) : String(val);
+}
+
+// GET /api/events - List events with filtering & search
 router.get('/', async (req, res) => {
   try {
     const {
       search,
       department_id,
+      department,
       academic_year,
       category,
       status,
@@ -20,88 +32,85 @@ router.get('/', async (req, res) => {
     } = req.query;
 
     const token = req.headers.authorization && req.headers.authorization.split(' ')[1];
+    const jwtSecret = getJwtSecret();
     let viewer = null;
-    if (token) {
+    if (token && jwtSecret) {
       try {
-        viewer = jwt.verify(token, JWT_SECRET);
-      } catch (error) {
+        viewer = jwt.verify(token, jwtSecret);
+      } catch {
         viewer = null;
       }
     }
 
-    const where = {};
+    const filter = {};
 
     if (viewer && viewer.role === 'super_admin') {
-      if (status) where.status = status;
+      if (status) filter.status = status;
     } else if (viewer && viewer.role === 'dept_admin') {
-      where.department_id = viewer.department_id;
-      if (status) where.status = status;
+      filter.department_id = viewer.department_id;
+      if (status) filter.status = status;
     } else {
-      where.status = 'Published';
+      filter.status = 'Published';
     }
 
-    if (department_id && (!viewer || viewer.role === 'super_admin')) {
-      where.department_id = parseInt(department_id);
+    if ((department_id || department) && (!viewer || viewer.role === 'super_admin')) {
+      const deptDoc = await resolveDepartment(Department, department, department_id);
+      if (deptDoc) {
+        filter.department = deptDoc._id;
+      } else if (department_id && /^\d+$/.test(String(department_id))) {
+        filter.department_id = Number(department_id);
+      } else {
+        return res.json([]);
+      }
     }
 
-    if (academic_year) {
-      where.academic_year = academic_year;
-    }
+    if (academic_year) filter.academic_year = academic_year;
+    if (category) filter.category = category;
+    if (date) filter.event_date = date;
 
-    if (category) {
-      where.category = category;
-    }
-
-    if (date) {
-      where.event_date = date;
-    }
-
-    // Month filter e.g. "08" matches "YYYY-08-DD"
     if (month) {
-      where.event_date = {
-        contains: `-${month.padStart(2, '0')}-`
-      };
+      const paddedMonth = escapeRegex(String(month).padStart(2, '0'));
+      filter.event_date = { $regex: `-${paddedMonth}-` };
     }
 
-    // Search by title, description, venue, or coordinators
     if (search && search.trim() !== '') {
-      const term = search.trim();
-      where.OR = [
-        { title: { contains: term } },
-        { description: { contains: term } },
-        { venue: { contains: term } },
-        { faculty_coordinator: { contains: term } },
-        { student_coordinator: { contains: term } }
+      const regex = new RegExp(escapeRegex(search.trim()), 'i');
+      filter.$or = [
+        { title: regex },
+        { description: regex },
+        { venue: regex },
+        { faculty_coordinator: regex },
+        { student_coordinator: regex }
       ];
     }
 
-    const orderBy = sort === 'date_asc'
-      ? { event_date: 'asc' }
-      : { event_date: 'desc' };
+    const sortOption = sort === 'date_asc' ? { event_date: 1 } : { event_date: -1 };
+    let query = Event.find(filter)
+      .populate('department', 'id code name')
+      .sort(sortOption);
 
-    const take = limit ? parseInt(limit) : undefined;
+    if (limit) {
+      const parsedLimit = parseInt(limit, 10);
+      if (!Number.isNaN(parsedLimit) && parsedLimit > 0) {
+        query = query.limit(parsedLimit);
+      }
+    }
 
-    const events = await prisma.event.findMany({
-      where,
-      include: {
-        department: {
-          select: {
-            id: true,
-            code: true,
-            name: true
-          }
-        },
-        _count: {
-          select: { registrations: true }
-        }
-      },
-      orderBy,
-      take
-    });
+    const events = await query.lean();
+    const eventIds = events.map(e => e._id);
+    const regCounts = eventIds.length
+      ? await Registration.aggregate([
+          { $match: { event: { $in: eventIds } } },
+          { $group: { _id: '$event', count: { $sum: 1 } } }
+        ])
+      : [];
+
+    const regCountMap = new Map(regCounts.map(item => [String(item._id), item.count]));
 
     const formatted = events.map(e => ({
       ...e,
-      registration_count: e._count.registrations
+      date: e.date || e.event_date,
+      registration_count: regCountMap.get(String(e._id)) || 0
     }));
 
     res.json(formatted);
@@ -114,17 +123,15 @@ router.get('/', async (req, res) => {
 // GET /api/events/latest - Get latest uploaded events
 router.get('/latest', async (req, res) => {
   try {
-    const latestEvents = await prisma.event.findMany({
-      where: { status: 'Published' },
-      include: {
-        department: { select: { id: true, code: true, name: true } }
-      },
-      orderBy: { created_at: 'desc' },
-      take: 6
-    });
+    const latestEvents = await Event.find({ status: 'Published' })
+      .populate('department', 'id code name')
+      .sort({ created_at: -1 })
+      .limit(6)
+      .lean();
 
     res.json(latestEvents);
   } catch (error) {
+    console.error('Error fetching latest events:', error);
     res.status(500).json({ error: 'Failed to retrieve latest events.' });
   }
 });
@@ -132,33 +139,26 @@ router.get('/latest', async (req, res) => {
 // GET /api/events/:id - Event details + increment view counter
 router.get('/:id', async (req, res) => {
   try {
-    const eventId = parseInt(req.params.id);
-    const event = await prisma.event.findUnique({
-      where: { id: eventId },
-      include: {
-        department: true,
-        _count: {
-          select: { registrations: true }
-        }
-      }
-    });
-
+    const event = await findByIdOrNumericId(Event, req.params.id);
     if (!event) {
       return res.status(404).json({ error: 'Event not found.' });
     }
 
-    // Increment views asynchronously
-    prisma.event.update({
-      where: { id: eventId },
-      data: { views: { increment: 1 } }
-    }).catch(err => console.error('Failed to increment views:', err));
+    await event.populate('department');
+    const regCount = await Registration.countDocuments({ event: event._id });
 
+    Event.updateOne({ _id: event._id }, { $inc: { views: 1 } })
+      .catch(err => console.error('Failed to increment views:', err));
+
+    const obj = event.toObject();
     res.json({
-      ...event,
-      views: event.views + 1,
-      registration_count: event._count.registrations
+      ...obj,
+      date: obj.date || obj.event_date,
+      views: (obj.views || 0) + 1,
+      registration_count: regCount
     });
   } catch (error) {
+    console.error('Error retrieving event details:', error);
     res.status(500).json({ error: 'Failed to retrieve event details.' });
   }
 });
@@ -169,10 +169,12 @@ router.post('/', authenticateToken, requireDeptAdminOrSuperAdmin, async (req, re
     const {
       title,
       description,
+      department,
       department_id,
       academic_year,
       category,
       fees,
+      date,
       event_date,
       event_time,
       venue,
@@ -196,99 +198,100 @@ router.post('/', authenticateToken, requireDeptAdminOrSuperAdmin, async (req, re
       status
     } = req.body;
 
-    if (!title || !department_id || !academic_year || !event_date || !venue) {
-      return res.status(400).json({ error: 'Missing required event parameters.' });
+    const resolvedDate = event_date || date;
+    const deptDoc = await resolveDepartment(Department, department, department_id);
+
+    if (!title || !deptDoc || !resolvedDate || !venue) {
+      return res.status(400).json({
+        error: 'Missing required event parameters (title, valid department, date, and venue are required).'
+      });
     }
 
-    // Check department permissions: dept_admin can only add for their assigned department
-    const targetDeptId = parseInt(department_id);
-    if (req.user.role !== 'super_admin' && req.user.department_id !== targetDeptId) {
+    if (req.user.role !== 'super_admin' && req.user.department_id !== deptDoc.id) {
       return res.status(403).json({ error: 'You can only create events for your assigned department.' });
     }
 
-    const newEvent = await prisma.event.create({
-      data: {
-        title: title.trim(),
-        description: description ? description.trim() : '',
-        department_id: targetDeptId,
-        academic_year: academic_year.trim(),
-        category: category || 'Technical',
-        fees: fees ? fees.trim() : 'Free',
-        event_date,
-        event_time: event_time || '10:00',
-        venue: venue.trim(),
-        registration_deadline: registration_deadline || event_date,
-        registration_link: registration_link ? registration_link.trim() : null,
-        payment_qr: payment_qr ? payment_qr.trim() : null,
-        faculty_coordinator: faculty_coordinator ? faculty_coordinator.trim() : null,
-        student_coordinator: student_coordinator ? student_coordinator.trim() : null,
-        contact_1: contact_1 ? contact_1.trim() : null,
-        contact_2: contact_2 ? contact_2.trim() : null,
-        contact_3: contact_3 ? contact_3.trim() : null,
-        poster_image: poster_image || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800',
-        brochure_url: brochure_url ? brochure_url.trim() : null,
-        video_url: video_url ? video_url.trim() : null,
-        rules: rules ? (typeof rules === 'object' ? JSON.stringify(rules) : rules) : null,
-        eligibility: eligibility ? eligibility.trim() : null,
-        schedule: schedule ? (typeof schedule === 'object' ? JSON.stringify(schedule) : schedule) : null,
-        sponsors: sponsors ? (typeof sponsors === 'object' ? JSON.stringify(sponsors) : sponsors) : null,
-        winners: winners ? (typeof winners === 'object' ? JSON.stringify(winners) : winners) : null,
-        faqs: faqs ? (typeof faqs === 'object' ? JSON.stringify(faqs) : faqs) : null,
-        status: req.user.role === 'super_admin' ? (status || 'Published') : 'Pending Approval'
-      },
-      include: { department: true }
+    const newEvent = await Event.create({
+      title: title.trim(),
+      description: description ? description.trim() : '',
+      department: deptDoc._id,
+      department_id: deptDoc.id,
+      academic_year: academic_year ? academic_year.trim() : `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`,
+      category: category || 'Technical',
+      fees: fees ? fees.trim() : 'Free',
+      date: resolvedDate,
+      event_date: resolvedDate,
+      event_time: event_time || '10:00',
+      venue: venue.trim(),
+      registration_deadline: registration_deadline || resolvedDate,
+      registration_link: registration_link ? registration_link.trim() : null,
+      payment_qr: payment_qr ? payment_qr.trim() : null,
+      faculty_coordinator: faculty_coordinator ? faculty_coordinator.trim() : null,
+      student_coordinator: student_coordinator ? student_coordinator.trim() : null,
+      contact_1: contact_1 ? contact_1.trim() : null,
+      contact_2: contact_2 ? contact_2.trim() : null,
+      contact_3: contact_3 ? contact_3.trim() : null,
+      poster_image: poster_image || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800',
+      brochure_url: brochure_url ? brochure_url.trim() : null,
+      video_url: video_url ? video_url.trim() : null,
+      rules: serializeValue(rules),
+      eligibility: eligibility ? eligibility.trim() : null,
+      schedule: serializeValue(schedule),
+      sponsors: serializeValue(sponsors),
+      winners: serializeValue(winners),
+      faqs: serializeValue(faqs),
+      status: req.user.role === 'super_admin' ? (status || 'Published') : 'Pending Approval'
     });
 
-    // Audit log
-    await prisma.auditLog.create({
-      data: {
-        user: req.user.username,
-        department: newEvent.department.code,
-        ip: req.ip || '127.0.0.1',
-        env: req.headers['user-agent'] || 'Server',
-        action: 'Event Created',
-        details: `Created event '${newEvent.title}' (Status: ${newEvent.status})`
-      }
+    await newEvent.populate('department');
+
+    await AuditLog.create({
+      user: req.user.username,
+      department: deptDoc.code,
+      ip: req.ip || '127.0.0.1',
+      env: req.headers['user-agent'] || 'Server',
+      action: 'Event Created',
+      details: `Created event '${newEvent.title}' (Status: ${newEvent.status})`
     });
 
-    // If pending approval, trigger notification for Super Admin
     if (newEvent.status === 'Pending Approval') {
-      await prisma.notification.create({
-        data: {
-          title: 'New Event Approval Request',
-          message: `${newEvent.department.code} submitted '${newEvent.title}' for publication approval.`,
-          role_target: 'super_admin'
-        }
+      await Notification.create({
+        title: 'New Event Approval Request',
+        message: `${deptDoc.code} submitted '${newEvent.title}' for publication approval.`,
+        role_target: 'super_admin'
       });
     }
 
     res.status(201).json(newEvent);
   } catch (error) {
     console.error('Error creating event:', error);
-    res.status(500).json({ error: 'Failed to create event record.' });
+    res.status(500).json({ error: error.message || 'Failed to create event record.' });
   }
 });
 
 // PUT /api/events/:id - Update existing event
 router.put('/:id', authenticateToken, requireDeptAdminOrSuperAdmin, async (req, res) => {
   try {
-    const eventId = parseInt(req.params.id);
-    const existing = await prisma.event.findUnique({ where: { id: eventId } });
+    const existing = await findByIdOrNumericId(Event, req.params.id);
     if (!existing) {
       return res.status(404).json({ error: 'Event not found.' });
     }
 
-    // Permission check
     if (req.user.role !== 'super_admin' && req.user.department_id !== existing.department_id) {
       return res.status(403).json({ error: 'You do not have permission to modify events from other departments.' });
     }
 
+    const previousTitle = existing.title;
+    const previousStatus = existing.status;
     const {
       title,
       description,
+      department,
+      department_id,
       academic_year,
       category,
       fees,
+      date,
       event_date,
       event_time,
       venue,
@@ -312,107 +315,110 @@ router.put('/:id', authenticateToken, requireDeptAdminOrSuperAdmin, async (req, 
       status
     } = req.body;
 
-    const dataToUpdate = {};
-    if (title) dataToUpdate.title = title.trim();
-    if (description !== undefined) dataToUpdate.description = description.trim();
-    if (academic_year) dataToUpdate.academic_year = academic_year.trim();
-    if (category) dataToUpdate.category = category;
-    if (fees !== undefined) dataToUpdate.fees = fees.trim();
-    if (event_date) dataToUpdate.event_date = event_date;
-    if (event_time) dataToUpdate.event_time = event_time;
-    if (venue) dataToUpdate.venue = venue.trim();
-    if (registration_deadline) dataToUpdate.registration_deadline = registration_deadline;
-    if (registration_link !== undefined) dataToUpdate.registration_link = registration_link ? registration_link.trim() : null;
-    if (payment_qr !== undefined) dataToUpdate.payment_qr = payment_qr ? payment_qr.trim() : null;
-    if (faculty_coordinator !== undefined) dataToUpdate.faculty_coordinator = faculty_coordinator ? faculty_coordinator.trim() : null;
-    if (student_coordinator !== undefined) dataToUpdate.student_coordinator = student_coordinator ? student_coordinator.trim() : null;
-    if (contact_1 !== undefined) dataToUpdate.contact_1 = contact_1 ? contact_1.trim() : null;
-    if (contact_2 !== undefined) dataToUpdate.contact_2 = contact_2 ? contact_2.trim() : null;
-    if (contact_3 !== undefined) dataToUpdate.contact_3 = contact_3 ? contact_3.trim() : null;
-    if (poster_image) dataToUpdate.poster_image = poster_image.trim();
-    if (brochure_url !== undefined) dataToUpdate.brochure_url = brochure_url ? brochure_url.trim() : null;
-    if (video_url !== undefined) dataToUpdate.video_url = video_url ? video_url.trim() : null;
-    if (rules !== undefined) dataToUpdate.rules = typeof rules === 'object' ? JSON.stringify(rules) : rules;
-    if (eligibility !== undefined) dataToUpdate.eligibility = eligibility ? eligibility.trim() : null;
-    if (schedule !== undefined) dataToUpdate.schedule = typeof schedule === 'object' ? JSON.stringify(schedule) : schedule;
-    if (sponsors !== undefined) dataToUpdate.sponsors = typeof sponsors === 'object' ? JSON.stringify(sponsors) : sponsors;
-    if (winners !== undefined) dataToUpdate.winners = typeof winners === 'object' ? JSON.stringify(winners) : winners;
-    if (faqs !== undefined) dataToUpdate.faqs = typeof faqs === 'object' ? JSON.stringify(faqs) : faqs;
-    if (status && req.user.role === 'super_admin') dataToUpdate.status = status;
-
-    const updated = await prisma.event.update({
-      where: { id: eventId },
-      data: dataToUpdate,
-      include: { department: true }
-    });
-
-    await prisma.auditLog.create({
-      data: {
-        user: req.user.username,
-        department: updated.department.code,
-        ip: req.ip || '127.0.0.1',
-        env: req.headers['user-agent'] || 'Server',
-        action: 'Event Updated',
-        details: `Updated event '${updated.title}' (${existing.status} -> ${updated.status})`
+    if (title) existing.title = title.trim();
+    if (description !== undefined) existing.description = description.trim();
+    if (req.user.role === 'super_admin' && (department || department_id)) {
+      const deptDoc = await resolveDepartment(Department, department, department_id);
+      if (!deptDoc) {
+        return res.status(404).json({ error: 'Target department not found.' });
       }
+      existing.department = deptDoc._id;
+      existing.department_id = deptDoc.id;
+    }
+    if (academic_year) existing.academic_year = academic_year.trim();
+    if (category) existing.category = category;
+    if (fees !== undefined) existing.fees = fees.trim();
+    const resolvedDate = event_date || date;
+    if (resolvedDate) {
+      existing.date = resolvedDate;
+      existing.event_date = resolvedDate;
+    }
+    if (event_time) existing.event_time = event_time;
+    if (venue) existing.venue = venue.trim();
+    if (registration_deadline) existing.registration_deadline = registration_deadline;
+    if (registration_link !== undefined) existing.registration_link = registration_link ? registration_link.trim() : null;
+    if (payment_qr !== undefined) existing.payment_qr = payment_qr ? payment_qr.trim() : null;
+    if (faculty_coordinator !== undefined) existing.faculty_coordinator = faculty_coordinator ? faculty_coordinator.trim() : null;
+    if (student_coordinator !== undefined) existing.student_coordinator = student_coordinator ? student_coordinator.trim() : null;
+    if (contact_1 !== undefined) existing.contact_1 = contact_1 ? contact_1.trim() : null;
+    if (contact_2 !== undefined) existing.contact_2 = contact_2 ? contact_2.trim() : null;
+    if (contact_3 !== undefined) existing.contact_3 = contact_3 ? contact_3.trim() : null;
+    if (poster_image) existing.poster_image = poster_image.trim();
+    if (brochure_url !== undefined) existing.brochure_url = brochure_url ? brochure_url.trim() : null;
+    if (video_url !== undefined) existing.video_url = video_url ? video_url.trim() : null;
+    if (rules !== undefined) existing.rules = serializeValue(rules);
+    if (eligibility !== undefined) existing.eligibility = eligibility ? eligibility.trim() : null;
+    if (schedule !== undefined) existing.schedule = serializeValue(schedule);
+    if (sponsors !== undefined) existing.sponsors = serializeValue(sponsors);
+    if (winners !== undefined) existing.winners = serializeValue(winners);
+    if (faqs !== undefined) existing.faqs = serializeValue(faqs);
+    if (status && req.user.role === 'super_admin') existing.status = status;
+
+    const updated = await existing.save();
+    await updated.populate('department');
+
+    await AuditLog.create({
+      user: req.user.username,
+      department: updated.department ? updated.department.code : 'RIT',
+      ip: req.ip || '127.0.0.1',
+      env: req.headers['user-agent'] || 'Server',
+      action: 'Event Updated',
+      details: `Updated event '${previousTitle}' -> '${updated.title}' (${previousStatus} -> ${updated.status})`
     });
 
     res.json(updated);
   } catch (error) {
     console.error('Error updating event:', error);
-    res.status(500).json({ error: 'Failed to update event.' });
+    res.status(500).json({ error: error.message || 'Failed to update event.' });
   }
 });
 
 // PATCH /api/events/:id/status - Approve or Reject event (Super Admin)
 router.patch('/:id/status', authenticateToken, requireSuperAdmin, async (req, res) => {
   try {
-    const eventId = parseInt(req.params.id);
     const { status, feedback } = req.body;
 
     if (!status || !['Published', 'Rejected', 'Draft', 'Pending Approval'].includes(status)) {
       return res.status(400).json({ error: 'Valid status required (Published, Rejected, Draft, Pending Approval).' });
     }
 
-    const event = await prisma.event.findUnique({
-      where: { id: eventId },
-      include: { department: true }
-    });
-
+    const event = await findByIdOrNumericId(Event, req.params.id);
     if (!event) {
       return res.status(404).json({ error: 'Event not found.' });
     }
 
-    const updated = await prisma.event.update({
-      where: { id: eventId },
-      data: { status }
+    const previousStatus = event.status;
+    event.status = status;
+    if (status === 'Rejected' && feedback) {
+      event.rejection_reason = feedback.trim();
+    } else if (status === 'Published') {
+      event.rejection_reason = null;
+    }
+
+    const updated = await event.save();
+    await updated.populate('department');
+
+    await Notification.create({
+      title: status === 'Published' ? 'Event Approved & Published' : 'Event Approval Status Update',
+      message: status === 'Published'
+        ? `Your event '${updated.title}' was approved by Super Admin and is now live!`
+        : `Event '${updated.title}' was updated to status '${status}'. Feedback: ${feedback || 'None provided.'}`,
+      department_id: updated.department_id,
+      role_target: 'dept_admin'
     });
 
-    // Notification to department admins
-    await prisma.notification.create({
-      data: {
-        title: status === 'Published' ? 'Event Approved & Published' : 'Event Approval Status Update',
-        message: status === 'Published'
-          ? `Your event '${event.title}' was approved by Super Admin and is now live!`
-          : `Event '${event.title}' was updated to status '${status}'. Feedback: ${feedback || 'None provided.'}`,
-        department_id: event.department_id,
-        role_target: 'dept_admin'
-      }
-    });
-
-    await prisma.auditLog.create({
-      data: {
-        user: req.user.username,
-        department: 'Super Admin',
-        ip: req.ip || '127.0.0.1',
-        env: req.headers['user-agent'] || 'Server',
-        action: `Event Status ${status}`,
-        details: `${event.title} status changed from ${event.status} to ${status}. Feedback: ${feedback || 'N/A'}`
-      }
+    await AuditLog.create({
+      user: req.user.username,
+      department: 'Super Admin',
+      ip: req.ip || '127.0.0.1',
+      env: req.headers['user-agent'] || 'Server',
+      action: `Event Status ${status}`,
+      details: `${updated.title} status changed from ${previousStatus} to ${status}. Feedback: ${feedback || 'N/A'}`
     });
 
     res.json({ message: `Event status updated to ${status}.`, event: updated });
   } catch (error) {
+    console.error('Error updating event status:', error);
     res.status(500).json({ error: 'Failed to update event status.' });
   }
 });
@@ -420,12 +426,7 @@ router.patch('/:id/status', authenticateToken, requireSuperAdmin, async (req, re
 // DELETE /api/events/:id - Delete event
 router.delete('/:id', authenticateToken, requireDeptAdminOrSuperAdmin, async (req, res) => {
   try {
-    const eventId = parseInt(req.params.id);
-    const event = await prisma.event.findUnique({
-      where: { id: eventId },
-      include: { department: true }
-    });
-
+    const event = await findByIdOrNumericId(Event, req.params.id);
     if (!event) {
       return res.status(404).json({ error: 'Event not found.' });
     }
@@ -434,21 +435,26 @@ router.delete('/:id', authenticateToken, requireDeptAdminOrSuperAdmin, async (re
       return res.status(403).json({ error: 'Permission denied.' });
     }
 
-    await prisma.event.delete({ where: { id: eventId } });
+    await event.populate('department');
+    const deptCode = event.department ? event.department.code : 'RIT';
 
-    await prisma.auditLog.create({
-      data: {
-        user: req.user.username,
-        department: event.department.code,
-        ip: req.ip || '127.0.0.1',
-        env: req.headers['user-agent'] || 'Server',
-        action: 'Event Deleted',
-        details: `Deleted event '${event.title}' permanently`
-      }
+    await Promise.all([
+      Registration.deleteMany({ event: event._id }),
+      event.deleteOne()
+    ]);
+
+    await AuditLog.create({
+      user: req.user.username,
+      department: deptCode,
+      ip: req.ip || '127.0.0.1',
+      env: req.headers['user-agent'] || 'Server',
+      action: 'Event Deleted',
+      details: `Deleted event '${event.title}' permanently`
     });
 
     res.json({ message: 'Event successfully deleted.' });
   } catch (error) {
+    console.error('Error deleting event:', error);
     res.status(500).json({ error: 'Failed to delete event.' });
   }
 });
@@ -456,11 +462,11 @@ router.delete('/:id', authenticateToken, requireDeptAdminOrSuperAdmin, async (re
 // POST /api/events/:id/download - Track brochure downloads
 router.post('/:id/download', async (req, res) => {
   try {
-    const eventId = parseInt(req.params.id);
-    await prisma.event.update({
-      where: { id: eventId },
-      data: { downloads: { increment: 1 } }
-    });
+    const event = await findByIdOrNumericId(Event, req.params.id);
+    if (!event) {
+      return res.status(404).json({ error: 'Event not found.' });
+    }
+    await Event.updateOne({ _id: event._id }, { $inc: { downloads: 1 } });
     res.json({ message: 'Download tracked.' });
   } catch (error) {
     res.status(500).json({ error: 'Failed to track download.' });

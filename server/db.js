@@ -1,106 +1,105 @@
-require('dotenv').config();
-const rawConnectionString = process.env.DATABASE_URL || process.env.MONGODB_URI;
-const connectionString = rawConnectionString
-	? rawConnectionString.trim().replace(/^(["'])(.*)\1$/, '$2').trim()
-	: '';
-let databaseConfigurationError = '';
-if (connectionString) {
-	try {
-		const databaseUrl = new URL(connectionString);
-		if (!['mongodb:', 'mongodb+srv:'].includes(databaseUrl.protocol) || !databaseUrl.hostname) {
-			throw new Error('Unsupported MongoDB connection string.');
-		}
-		// Prisma's MongoDB connector needs a database name even when Atlas omits it from the URI.
-		if (!databaseUrl.pathname || databaseUrl.pathname === '/') {
-			databaseUrl.pathname = '/rit_central_event_portal';
-		}
-		process.env.DATABASE_URL = databaseUrl.toString();
-	} catch {
-		databaseConfigurationError = 'Invalid DATABASE_URL or MONGODB_URI. Set a mongodb:// or mongodb+srv:// connection string and URL-encode reserved characters in credentials.';
-		console.error('Invalid MongoDB connection URI configuration. Connection details were not logged.');
-	}
-} else {
-	databaseConfigurationError = 'DATABASE_URL or MONGODB_URI is not configured.';
-}
-process.env.DATABASE_CONFIGURATION_ERROR = databaseConfigurationError;
-const { PrismaClient } = require('./generated/prisma');
+const path = require('path');
+const dotenv = require('dotenv');
+const mongoose = require('mongoose');
 
-const basePrisma = new PrismaClient();
-const numericIdModels = ['Department', 'User', 'Event', 'Registration', 'AuditLog', 'Notification', 'VisitorStat'];
+// Load .env from project root first, then server/.env if present
+dotenv.config();
+dotenv.config({ path: path.join(__dirname, '.env') });
 
-async function reserveId(model) {
-	try {
-		const counter = await basePrisma.counter.upsert({
-			where: { name: model },
-			create: { name: model, value: 1 },
-			update: { value: { increment: 1 } }
-		});
-		return counter.value;
-	} catch (error) {
-		// Two first-time inserts can race to create the same counter document.
-		if (error.code !== 'P2002') throw error;
-		const counter = await basePrisma.counter.update({
-			where: { name: model },
-			data: { value: { increment: 1 } }
-		});
-		return counter.value;
-	}
+function getMongoUri() {
+  const rawUri = process.env.MONGODB_URI;
+  const cleaned = rawUri
+    ? rawUri.trim().replace(/^(["'])(.*)\1$/, '$2').trim()
+    : '';
+
+  if (!cleaned) {
+    throw new Error('MONGODB_URI is not configured in environment variables.');
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(cleaned);
+  } catch {
+    throw new Error(
+      'Invalid MONGODB_URI. Set a valid mongodb:// or mongodb+srv:// connection string and URL-encode reserved characters in credentials.'
+    );
+  }
+
+  if (!['mongodb:', 'mongodb+srv:'].includes(parsed.protocol) || !parsed.hostname) {
+    throw new Error('Invalid MONGODB_URI protocol or hostname.');
+  }
+
+  if (!parsed.pathname || parsed.pathname === '/') {
+    parsed.pathname = '/rit_central_event_portal';
+  }
+
+  return parsed.toString();
 }
 
-async function syncCounter(model, id) {
-	const current = await basePrisma.counter.findUnique({ where: { name: model } });
-	if (!current) {
-		try {
-			await basePrisma.counter.create({ data: { name: model, value: id } });
-		} catch (error) {
-			if (error.code !== 'P2002') throw error;
-		}
-		return;
-	}
-
-	if (current.value < id) {
-		await basePrisma.counter.update({ where: { name: model }, data: { value: id } });
-	}
+// Reuse cached connection across Vercel serverless invocations
+let cached = global.__mongooseCache;
+if (!cached) {
+  cached = global.__mongooseCache = { conn: null, promise: null };
 }
 
-async function initializeSequences() {
-	for (const model of numericIdModels) {
-		const delegate = basePrisma[model[0].toLowerCase() + model.slice(1)];
-		const latest = await delegate.findFirst({
-			orderBy: { id: 'desc' },
-			select: { id: true }
-		});
-		if (latest) await syncCounter(model, latest.id);
-	}
+async function connectDB() {
+  if (cached.conn && mongoose.connection.readyState === 1) {
+    return cached.conn;
+  }
+
+  const uri = getMongoUri();
+
+  if (!cached.promise) {
+    cached.promise = mongoose
+      .connect(uri, {
+        bufferCommands: false,
+        serverSelectionTimeoutMS: 10000
+      })
+      .then((mongooseInstance) => mongooseInstance);
+  }
+
+  try {
+    cached.conn = await cached.promise;
+  } catch (error) {
+    cached.promise = null;
+    throw error;
+  }
+
+  return cached.conn;
 }
 
-const prisma = basePrisma.$extends({
-	query: {
-		$allModels: {
-			async $allOperations({ model, operation, args, query }) {
-				if (!numericIdModels.includes(model) || !['create', 'createMany'].includes(operation)) {
-					return query(args);
-				}
+const counterSchema = new mongoose.Schema(
+  {
+    _id: { type: String, required: true },
+    value: { type: Number, default: 0 }
+  },
+  { versionKey: false }
+);
 
-				if (operation === 'createMany') {
-					const records = Array.isArray(args.data) ? args.data : [args.data];
-					for (const record of records) {
-						if (record.id === undefined) record.id = await reserveId(model);
-						else await syncCounter(model, record.id);
-					}
-				} else if (args.data.id === undefined) {
-					args.data.id = await reserveId(model);
-				} else {
-					await syncCounter(model, args.data.id);
-				}
+const Counter = mongoose.models.Counter || mongoose.model('Counter', counterSchema);
 
-				return query(args);
-			}
-		}
-	},
-	client: {
-		initializeSequences
-	}
-});
+async function getNextSequence(modelName) {
+  const counter = await Counter.findOneAndUpdate(
+    { _id: modelName },
+    { $inc: { value: 1 } },
+    { upsert: true, new: true }
+  );
+  return counter.value;
+}
 
-module.exports = prisma;
+async function syncSequence(modelName, id) {
+  if (typeof id !== 'number' || Number.isNaN(id)) return;
+  await Counter.findOneAndUpdate(
+    { _id: modelName },
+    { $max: { value: id } },
+    { upsert: true }
+  );
+}
+
+module.exports = {
+  connectDB,
+  getMongoUri,
+  getNextSequence,
+  syncSequence,
+  mongoose
+};

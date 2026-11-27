@@ -2,445 +2,9 @@
 // RIT Central Event Management Portal - Main Logic Engine
 // ============================================================================
 
-// --- 1. INITIAL STATE & SEED DATABASE SYSTEM ---
+// --- 1. INITIAL STATE & LIVE DATABASE STORE ---
 
-const DEFAULT_DEPARTMENTS = [
-  { id: 1, name: 'Computer Science and Engineering (CSE)', code: 'CSE', banner_image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1200&auto=format&fit=crop&q=80', description: 'Empowering students with advanced computing paradigms, software engineering, algorithmic design, and cutting-edge research.' },
-  { id: 2, name: 'CSE (Artificial Intelligence and Machine Learning)', code: 'CSE-AIML', banner_image: 'https://images.unsplash.com/photo-1527474305487-b87b222841cc?w=1200&auto=format&fit=crop&q=80', description: 'Specializing in deep learning, intelligent autonomous systems, computer vision, data engineering, and modern neural network architectures.' },
-  { id: 10, name: 'Computer Science and Information Technology (CSIT)', code: 'CSIT', banner_image: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=1200&auto=format&fit=crop&q=80', description: 'Focuses on enterprise cloud architectures, IT infrastructure, network security, and scalable software solutions.' },
-  { id: 14, name: 'Information Technology (IT)', code: 'IT', banner_image: 'https://images.unsplash.com/photo-1504639725590-34d0984388bd?w=1200&auto=format&fit=crop&q=80', description: 'Advancing information systems, cybersecurity, web technologies, database administration, and software development.' },
-  { id: 3, name: 'Mechanical Engineering', code: 'MECH', banner_image: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=1200&auto=format&fit=crop&q=80', description: 'Foundational engineering focusing on thermal sciences, CAD/CAM/CAE, manufacturing innovation, fluid mechanics, and machine design.' },
-  { id: 4, name: 'Civil Engineering', code: 'CIVIL', banner_image: 'https://images.unsplash.com/photo-1590069261209-f8e9b8642343?w=1200&auto=format&fit=crop&q=80', description: 'Leading innovations in sustainable infrastructure, structural engineering, surveying, geotechnical engineering, and smart construction.' },
-  { id: 5, name: 'Electrical Engineering', code: 'ELECTRICAL', banner_image: 'https://images.unsplash.com/photo-1473341304170-971dccb5ac1e?w=1200&auto=format&fit=crop&q=80', description: 'Focuses on electrical power systems, smart grids, industrial power electronics, renewable energy, and electric drives.' },
-  { id: 6, name: 'Electronics and Telecommunication Engineering (E&TC)', code: 'E&TC', banner_image: 'https://images.unsplash.com/photo-1517059224940-d4af9eec41b7?w=1200&auto=format&fit=crop&q=80', description: 'Covers telecommunications, VLSI systems, microcontrollers, embedded IoT devices, digital signal processing, and RF engineering.' },
-  { id: 12, name: 'Mechatronics Engineering', code: 'MECHATRONICS', banner_image: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=1200&auto=format&fit=crop&q=80', description: 'A multidisciplinary branch integrating mechanical systems, electronic hardware, control automation, and computer engineering.' },
-  { id: 11, name: 'Robotics and Automation', code: 'ROBOTICS', banner_image: 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=1200&auto=format&fit=crop&q=80', description: 'Developing autonomous robots, industrial automation systems, sensor integration, robotic kinematics, and AI-driven control.' },
-  { id: 15, name: 'Automotive Technology (Automobile Engineering)', code: 'AUTO', banner_image: 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?w=1200&auto=format&fit=crop&q=80', description: 'Specialized studies in automotive design, EV vehicle powertrain systems, IC engines, vehicle dynamics, and aerodynamics.' },
-  { id: 13, name: 'Sciences and Humanities', code: 'FE', banner_image: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=1200&auto=format&fit=crop&q=80', description: 'Building rigorous foundational competence for first-year engineering students across applied physics, chemistry, mathematics, and professional communication.' },
-  { id: 8, name: 'Department of Management Studies (MBA / BBA)', code: 'DMS', banner_image: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=1200&auto=format&fit=crop&q=80', description: 'Cultivating leadership, corporate strategy, marketing, finance, human resources, and entrepreneurship.' },
-  { id: 7, name: 'Department of Computer Applications (MCA / BCA)', code: 'MCA-BCA', banner_image: 'https://images.unsplash.com/photo-1461749280684-dccba630e2f6?w=1200&auto=format&fit=crop&q=80', description: 'Professional computing education focusing on full-stack web and mobile application engineering, database administration, and software methodologies.' },
-  { id: 16, name: 'Department of Design (B.Des)', code: 'DESIGN', banner_image: 'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?w=1200&auto=format&fit=crop&q=80', description: 'Fostering industrial product design, UI/UX aesthetics, design thinking, ergonomic modeling, and creative visual communication.' },
-  { id: 17, name: 'Diploma (Polytechnic) Wing', code: 'DIPLOMA', banner_image: 'https://images.unsplash.com/photo-1581092335397-9583fe92d232?w=1200&auto=format&fit=crop&q=80', description: 'Comprehensive polytechnic engineering education imparting hands-on technical skills, workshop mastery, and practical industrial training.' }
-];
-
-const DEFAULT_EVENTS = [
-  {
-    id: 1,
-    title: 'Hack-O-Fiesta 2026',
-    description: 'A 24-hour national-level hackathon for engineering students to build innovative software solutions addressing real-world problems in Healthcare, FinTech, and Smart Cities.',
-    department_id: 1,
-    academic_year: '2025-2026',
-    category: 'Technical',
-    event_date: '2026-10-15',
-    event_time: '09:00',
-    venue: 'RIT CSE Lab Center',
-    registration_deadline: '2026-10-10',
-    registration_link: 'https://forms.gle/demo-hack-o-fiesta',
-    payment_qr: 'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=RIT-CSE-HACK-PAY',
-    fees: 'Rs. 200 per team',
-    faculty_coordinator: 'Prof. Amit Patil',
-    student_coordinator: 'Rajesh Kulkarni',
-    contact_1: '9876543210',
-    contact_2: '',
-    contact_3: '',
-    poster_image: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=800&auto=format&fit=crop&q=60',
-    status: 'Published',
-    views: 124,
-    downloads: 32
-  },
-  {
-    id: 2,
-    title: 'CodeQuest DSA Coding Contest',
-    description: 'Test your data structures and algorithms skills! Solve complex coding puzzles under tight time constraints. Supports C++, Java, and Python.',
-    department_id: 1,
-    academic_year: '2025-2026',
-    category: 'Technical',
-    event_date: '2026-08-28',
-    event_time: '14:00',
-    venue: 'Online (HackerRank Platform)',
-    registration_deadline: '2026-08-25',
-    registration_link: 'https://hackerrank.com/rit-codequest',
-    payment_qr: '',
-    fees: 'Free',
-    faculty_coordinator: 'Mrs. Priya Deshmukh',
-    student_coordinator: 'Simran Shaikh',
-    contact_1: '8765432109',
-    contact_2: '',
-    contact_3: '',
-    poster_image: 'https://images.unsplash.com/photo-1605379399642-870262d3d051?w=800&auto=format&fit=crop&q=60',
-    status: 'Published',
-    views: 89,
-    downloads: 12
-  },
-  {
-    id: 3,
-    title: 'Hands-on Java Programming Workshop',
-    description: 'Practical learning sessions for beginners. Covers Object Oriented Programming (OOP), interfaces, collections framework, and basic multi-threading principles.',
-    department_id: 1,
-    academic_year: '2024-2025',
-    category: 'Technical',
-    event_date: '2024-09-12',
-    event_time: '10:00',
-    venue: 'CSE Seminar Hall',
-    registration_deadline: '2024-09-10',
-    registration_link: '',
-    payment_qr: '',
-    fees: 'Free',
-    faculty_coordinator: 'Prof. Amit Patil',
-    student_coordinator: 'Ameya Joshi',
-    contact_1: '9988776655',
-    contact_2: '',
-    contact_3: '',
-    poster_image: 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=800&auto=format&fit=crop&q=60',
-    status: 'Published',
-    views: 145,
-    downloads: 41
-  },
-  {
-    id: 4,
-    title: 'Neural Network Masterclass',
-    description: 'An advanced seminar on building deep learning neural networks from scratch. Topics include feedforward nodes, backpropagation, and training optimization.',
-    department_id: 2,
-    academic_year: '2025-2026',
-    category: 'Technical',
-    event_date: '2026-09-05',
-    event_time: '10:30',
-    venue: 'RIT Central Auditorium',
-    registration_deadline: '2026-09-02',
-    registration_link: 'https://forms.gle/neural-masterclass',
-    payment_qr: 'qr_code.png',
-    fees: 'Rs. 50',
-    faculty_coordinator: 'Dr. Snehal Shinde',
-    student_coordinator: 'Nikhil Kadam',
-    contact_1: '7654321098',
-    contact_2: '',
-    contact_3: '',
-    poster_image: 'https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=800&auto=format&fit=crop&q=60',
-    status: 'Published',
-    views: 73,
-    downloads: 18
-  },
-  {
-    id: 5,
-    title: 'AI Movie Night & Ethics Discussion',
-    description: 'Screening of classic science fiction films depicting AGI, followed by an interactive panel discussion with college HODs on ethics and real-world compliance.',
-    department_id: 2,
-    academic_year: '2024-2025',
-    category: 'Non Technical',
-    event_date: '2025-01-20',
-    event_time: '17:00',
-    venue: 'Mechanical Seminar Hall',
-    registration_deadline: '2025-01-18',
-    registration_link: '',
-    payment_qr: '',
-    fees: 'Free',
-    faculty_coordinator: 'Dr. Snehal Shinde',
-    student_coordinator: 'Neha Patil',
-    contact_1: '9123456789',
-    contact_2: '',
-    contact_3: '',
-    poster_image: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=800&auto=format&fit=crop&q=60',
-    status: 'Published',
-    views: 62,
-    downloads: 5
-  },
-  {
-    id: 6,
-    title: 'CAD-O-MANIA 3D Design',
-    description: 'Create computer-aided designs of functional industrial engines under specified engineering rules. Software allowed: AutoCAD, SolidWorks, CATIA.',
-    department_id: 3,
-    academic_year: '2025-2026',
-    category: 'Technical',
-    event_date: '2026-11-10',
-    event_time: '09:00',
-    venue: 'CAD Lab (Mechanical Wing)',
-    registration_deadline: '2026-11-05',
-    registration_link: '',
-    payment_qr: '',
-    fees: 'Rs. 100 per team',
-    faculty_coordinator: 'Prof. Vikram Mane',
-    student_coordinator: 'Harshal Bhosale',
-    contact_1: '8888999900',
-    contact_2: '',
-    contact_3: '',
-    poster_image: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=800&auto=format&fit=crop&q=60',
-    status: 'Published',
-    views: 55,
-    downloads: 14
-  },
-  {
-    id: 7,
-    title: 'RIT Go-Kart Championship',
-    description: 'A premium racing event showing custom go-karts. Teams present mechanical designs, aerodynamics reports, structural parameters, and race on the campus track.',
-    department_id: 3,
-    academic_year: '2023-2024',
-    category: 'Technical',
-    event_date: '2024-02-15',
-    event_time: '08:00',
-    venue: 'RIT Sports Ground Track',
-    registration_deadline: '2024-02-01',
-    registration_link: 'https://forms.gle/gokart',
-    payment_qr: 'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=RIT-MECH-GOKART-PAY',
-    fees: 'Rs. 1000 per team',
-    faculty_coordinator: 'Prof. Vikram Mane',
-    student_coordinator: 'Saurabh Pawar',
-    contact_1: '9090909090',
-    contact_2: '',
-    contact_3: '',
-    poster_image: 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?w=800&auto=format&fit=crop&q=60',
-    status: 'Published',
-    views: 198,
-    downloads: 50
-  },
-  {
-    id: 8,
-    title: 'Concrete Cube Compressive Strength Test',
-    description: 'Design concrete mixtures to achieve maximum compressive load-bearing limits with optimal concrete-to-filler ratios. Testing done in civil workshops.',
-    department_id: 4,
-    academic_year: '2024-2025',
-    category: 'Technical',
-    event_date: '2025-03-02',
-    event_time: '11:00',
-    venue: 'Concrete Technology Lab',
-    registration_deadline: '2025-02-28',
-    registration_link: '',
-    payment_qr: '',
-    fees: 'Free',
-    faculty_coordinator: 'Prof. Sunil Naik',
-    student_coordinator: 'Aniket Yadav',
-    contact_1: '7778889990',
-    contact_2: '',
-    contact_3: '',
-    poster_image: 'https://images.unsplash.com/photo-1590069261209-f8e9b8642343?w=800&auto=format&fit=crop&q=60',
-    status: 'Published',
-    views: 47,
-    downloads: 9
-  },
-  {
-    id: 9,
-    title: 'CodeDash',
-    description: 'A premium coding competition and tech-symposium for Computer Science & Information Technology students showcasing logical thinking, problem-solving, and speed coding contests.',
-    department_id: 10,
-    academic_year: '2024-2025',
-    category: 'Technical',
-    event_date: '2025-02-25',
-    event_time: '10:00',
-    venue: 'RIT CSIT Advanced Lab',
-    registration_deadline: '2025-02-23',
-    registration_link: '',
-    payment_qr: '',
-    fees: 'Free',
-    faculty_coordinator: 'Dr. S. R. Patil',
-    student_coordinator: 'Vinay Kulkarni',
-    contact_1: '9111222333',
-    contact_2: '',
-    contact_3: '',
-    poster_image: 'assets/codedash/pic1.jpg',
-    gallery_images: [
-      'assets/codedash/pic2.jpg',
-      'assets/codedash/pic3.jpg',
-      'assets/codedash/pic4.jpg'
-    ],
-    status: 'Published',
-    views: 245,
-    downloads: 68
-  },
-  {
-    id: 10,
-    title: 'ORION 2026',
-    description: 'Electronics and Telecommunication Engineering Students\' Association (ETESA) presents ORION 2026. Featuring Robo-Race (Group of 2, Entry Fee: Rs. 200 per group) and Shark Tank (Group of 1-4, Entry Fee: Rs. 120 per person) contests with a total prize pool of Rs. 25,000.',
-    department_id: 6,
-    academic_year: '2025-2026',
-    category: 'Technical',
-    event_date: '2026-02-26',
-    event_time: '09:00',
-    venue: 'ETC Department',
-    registration_deadline: '2026-02-24',
-    registration_link: '',
-    payment_qr: '',
-    fees: 'Robo-Race: Rs. 200/Group, Shark Tank: Rs. 120/Person',
-    faculty_coordinator: 'Prof. D. M. Mali',
-    student_coordinator: 'Shreyash Kore / Shravani Jadhav',
-    contact_1: '8055747576 (Robo-Race)',
-    contact_2: '7798699697 (Shark Tank)',
-    contact_3: '9370307376 (Rohan Kadam)',
-    poster_image: 'assets/orion/poster.jpg',
-    gallery_images: [
-      'assets/orion/pic1.png',
-      'assets/orion/pic2.png',
-      'assets/orion/pic3.png'
-    ],
-    status: 'Published',
-    views: 85,
-    downloads: 12
-  },
-  {
-    id: 11,
-    title: 'FE Induction & Innovation Expo',
-    description: 'Comprehensive orientation and technical project display for first-year engineering students exploring robotics, green energy, smart sensors, and software.',
-    department_id: 13,
-    academic_year: '2025-2026',
-    category: 'Technical',
-    event_date: '2026-09-01',
-    event_time: '10:00',
-    venue: 'RIT Central Auditorium',
-    registration_deadline: '2026-08-30',
-    registration_link: '',
-    payment_qr: '',
-    fees: 'Free',
-    faculty_coordinator: 'Dr. M. S. Kumbhar',
-    student_coordinator: 'Atharva Mane',
-    contact_1: '9421112233',
-    contact_2: '',
-    contact_3: '',
-    poster_image: 'assets/events/fe-induction-expo.png',
-    rules: 'Mandatory participation for all First Year student cohorts.',
-    eligibility: 'First Year B.Tech students.',
-    status: 'Published',
-    views: 190,
-    downloads: 30
-  }
-];
-
-const DEFAULT_REGISTRATIONS = [
-  { id: 1, event_id: 1, name: 'Sanjay Deshmukh', email: 'sanjay.deshmukh@rit.edu', department_id: 1, ticket_id: 'RIT-REG-987151', paid: true, checked_in: true },
-  { id: 2, event_id: 1, name: 'Arya Kulkarni', email: 'arya.kulkarni@rit.edu', department_id: 1, ticket_id: 'RIT-REG-324151', paid: true, checked_in: false },
-  { id: 3, event_id: 2, name: 'Rahul Shinde', email: 'rahul.shinde@rit.edu', department_id: 2, ticket_id: 'RIT-REG-112233', paid: true, checked_in: true },
-  { id: 4, event_id: 4, name: 'Tejaswini Patil', email: 'tejaswini.patil@rit.edu', department_id: 1, ticket_id: 'RIT-REG-456789', paid: true, checked_in: false }
-];
-
-const DEFAULT_LOGS = [
-  { timestamp: '2026-08-20T10:15:30Z', user: 'system', department: 'System', ip: '127.0.0.1', env: 'Chrome 128 / Windows 11', action: 'Database Seed', details: 'Initialized data models with default records.' }
-];
-
-const DEFAULT_ACHIEVEMENTS = [
-  {
-    id: 1,
-    dept_id: 1,
-    badge: 'National Winners (Smart India Hackathon)',
-    title: '1st Prize - SIH 2025 Hardware & Software Edition',
-    desc: 'Team CodeCrafters from CSE won 1st Place with Rs. 1,00,000 cash award for developing an AI-driven disaster response system for the Ministry of Home Affairs.',
-    year: '2024-2025',
-    date: 'Dec 2024'
-  },
-  {
-    id: 2,
-    dept_id: 1,
-    badge: 'Patent Published',
-    title: 'Intellectual Property: Automated Cloud Load Balancing Algorithm',
-    desc: 'Published patent by CSE faculty and final year students on adaptive predictive multi-node resource allocation for container clusters.',
-    year: '2025-2026',
-    date: 'Jan 2026'
-  },
-  {
-    id: 3,
-    dept_id: 10,
-    badge: 'National Tech Symposium Winner',
-    title: 'State Level CodeDash Champion Trophy',
-    desc: 'Secured overall Championship Trophy with 14 podium finishes across algorithmic contests and UI/UX design sprints.',
-    year: '2024-2025',
-    date: 'Feb 2025'
-  },
-  {
-    id: 4,
-    dept_id: 6,
-    badge: 'National Robo-Race 1st Place',
-    title: 'IIT Bombay Techfest & Orion Robo-Race Winners',
-    desc: 'ETESA robotics squad engineered high-torque autonomous obstacle navigators securing Gold at state robotics leagues.',
-    year: '2025-2026',
-    date: 'Feb 2026'
-  },
-  {
-    id: 5,
-    dept_id: 3,
-    badge: 'National Racing Champions',
-    title: 'Formula Student & Go-Kart Championship 1st Rank',
-    desc: 'Best vehicle dynamics, endurance reliability, and fastest campus lap time in the western regional division.',
-    year: '2023-2024',
-    date: 'Feb 2024'
-  },
-  {
-    id: 6,
-    dept_id: 2,
-    badge: 'Kaggle Grandmaster Track',
-    title: 'Top 1% Global Healthcare Vision Hackathon',
-    desc: 'Deep learning team engineered an ultrasound segmentation model with 98.4% diagnostic accuracy published in IEEE symposium.',
-    year: '2025-2026',
-    date: 'Mar 2026'
-  },
-  {
-    id: 7,
-    dept_id: 13,
-    badge: 'Avishkar Research Convention',
-    title: 'State Level Innovation 1st Place (First Year B.Tech)',
-    desc: 'Freshmen innovators showcased eco-friendly bio-plastic packaging from agro-waste winning the Zonal Avishkar Trophy.',
-    year: '2025-2026',
-    date: 'Jan 2026'
-  }
-];
-
-const DEFAULT_COORDINATORS = {
-  1: {
-    faculty: [
-      { name: 'Prof. Amit Patil', role: 'CSE HOD & Chief Faculty Coordinator', email: 'amit.patil@rit.edu', phone: '9876543210', room: 'CSE Block Room 204' },
-      { name: 'Mrs. Priya Deshmukh', role: 'Assistant Professor & Tech Lead', email: 'priya.deshmukh@rit.edu', phone: '9876543212', room: 'CSE Lab 3' }
-    ],
-    students: [
-      { name: 'Rajesh Kulkarni', role: 'Lead Student Organizer (Hack-O-Fiesta)', year: 'B.Tech Final Year CSE', email: 'rajesh.kulkarni@rit.edu', phone: '9876543210' },
-      { name: 'Simran Shaikh', role: 'Coding Contest Coordinator (CodeQuest)', year: 'B.Tech Third Year CSE', email: 'simran.shaikh@rit.edu', phone: '8765432109' }
-    ]
-  },
-  10: {
-    faculty: [
-      { name: 'Dr. S. R. Patil', role: 'CSIT Program Head & Event Mentor', email: 'sr.patil@rit.edu', phone: '9111222333', room: 'CSIT Wing 102' }
-    ],
-    students: [
-      { name: 'Vinay Kulkarni', role: 'CodeDash President', year: 'B.Tech Final Year CSIT', email: 'vinay.k@rit.edu', phone: '9111222333' }
-    ]
-  },
-  6: {
-    faculty: [
-      { name: 'Prof. D. M. Mali', role: 'Faculty Coordinator (ETESA)', email: 'dm.mali@rit.edu', phone: '8055747576', room: 'ETC Wing 201' }
-    ],
-    students: [
-      { name: 'Shreyash Kore', role: 'Robo-Race Coordinator (ORION 2026)', year: 'B.Tech Third Year ENTC', email: 'shreyash.k@rit.edu', phone: '8055747576' },
-      { name: 'Shravani Jadhav', role: 'Shark Tank Coordinator', year: 'B.Tech Third Year ENTC', email: 'shravani.j@rit.edu', phone: '7798699697' }
-    ]
-  },
-  13: {
-    faculty: [
-      { name: 'Dr. M. S. Kumbhar', role: 'Head, First Year Engineering (AS&H)', email: 'ms.kumbhar@rit.edu', phone: '9421112233', room: 'Basic Science Block B-1' }
-    ],
-    students: [
-      { name: 'Atharva Mane', role: 'First Year Student Council Lead', year: 'B.Tech First Year', email: 'atharva.mane@rit.edu', phone: '9421112233' }
-    ]
-  }
-};
-
-const DEFAULT_NOTIFICATIONS = [
-  { id: 1, title: 'Welcome to RIT Event Portal', message: 'Centralized events management is active for all college departments.', time: 'Just now', unread: true },
-  { id: 2, title: 'Hack-O-Fiesta 2026 Approved', message: 'CSE event Hack-O-Fiesta 2026 approved by Director and published.', time: '10 mins ago', unread: true },
-  { id: 3, title: 'New Participant Registration', message: 'Sanjay Deshmukh registered for Hack-O-Fiesta 2026.', time: '1 hour ago', unread: false }
-];
-
-const DEFAULT_VISITOR_STATS = [
-  { date: '2026-08-07', daily_visitors: 420, campus_wifi: 230, social_media: 90, google_search: 60, direct_traffic: 30, qr_code_scans: 10 },
-  { date: '2026-08-08', daily_visitors: 510, campus_wifi: 280, social_media: 110, google_search: 70, direct_traffic: 35, qr_code_scans: 15 },
-  { date: '2026-08-09', daily_visitors: 380, campus_wifi: 190, social_media: 95, google_search: 55, direct_traffic: 25, qr_code_scans: 15 },
-  { date: '2026-08-10', daily_visitors: 620, campus_wifi: 340, social_media: 130, google_search: 85, direct_traffic: 45, qr_code_scans: 20 },
-  { date: '2026-08-11', daily_visitors: 750, campus_wifi: 410, social_media: 160, google_search: 105, direct_traffic: 50, qr_code_scans: 25 },
-  { date: '2026-08-12', daily_visitors: 820, campus_wifi: 450, social_media: 180, google_search: 110, direct_traffic: 55, qr_code_scans: 25 },
-  { date: '2026-08-13', daily_visitors: 690, campus_wifi: 380, social_media: 150, google_search: 95, direct_traffic: 45, qr_code_scans: 20 },
-  { date: '2026-08-14', daily_visitors: 890, campus_wifi: 490, social_media: 190, google_search: 120, direct_traffic: 60, qr_code_scans: 30 },
-  { date: '2026-08-15', daily_visitors: 980, campus_wifi: 520, social_media: 210, google_search: 140, direct_traffic: 70, qr_code_scans: 40 },
-  { date: '2026-08-16', daily_visitors: 540, campus_wifi: 270, social_media: 130, google_search: 80, direct_traffic: 40, qr_code_scans: 20 },
-  { date: '2026-08-17', daily_visitors: 780, campus_wifi: 430, social_media: 170, google_search: 110, direct_traffic: 50, qr_code_scans: 20 },
-  { date: '2026-08-18', daily_visitors: 860, campus_wifi: 470, social_media: 190, google_search: 120, direct_traffic: 55, qr_code_scans: 25 },
-  { date: '2026-08-19', daily_visitors: 920, campus_wifi: 500, social_media: 200, google_search: 130, direct_traffic: 60, qr_code_scans: 30 },
-  { date: '2026-08-20', daily_visitors: 1040, campus_wifi: 580, social_media: 230, google_search: 140, direct_traffic: 65, qr_code_scans: 25 }
-];
-
-// Database state lists
+// Database state lists (populated strictly from MongoDB via REST API)
 let departments = [];
 let users = [];
 let events = [];
@@ -449,6 +13,7 @@ let auditLogs = [];
 let achievements = [];
 let notifications = [];
 let visitorStats = [];
+let overviewStats = null;
 
 function sanitizeClientUsers(userList) {
   return userList.map(({ password, ...user }) => user);
@@ -473,7 +38,7 @@ const appState = {
   activeGalleryEventId: null,
   isApiConnected: false,
   apiStatusKnown: false,
-  apiUrl: 'http://localhost:5000/api',
+  apiError: null,
   authToken: sessionStorage.getItem('rit_token') || null,
   rejectEventId: null,
   currentYearFilter: 'All'
@@ -519,16 +84,29 @@ let popularChartInstance = null;
 let visitorChartInstance = null;
 let trafficChartInstance = null;
 
-function updateBackendStatus(isOnline) {
+function setApiErrorBanner(message) {
+  appState.apiError = message || null;
+  const banner = document.getElementById('api-error-banner');
+  if (!banner) return;
+  if (message) {
+    banner.innerText = message;
+    banner.classList.remove('hidden');
+  } else {
+    banner.innerText = '';
+    banner.classList.add('hidden');
+  }
+}
+
+function updateBackendStatus(isOnline, errorMessage = null) {
   appState.isApiConnected = isOnline;
+  setApiErrorBanner(isOnline ? null : errorMessage);
 }
 
 const apiService = {
   baseUrl: window.RIT_API_BASE_URL || (() => {
     const hostname = window.location.hostname;
     if (window.location.protocol === 'file:') return 'http://localhost:5000/api';
-    if (hostname.endsWith('github.io')
-      || (hostname.endsWith('.vercel.app') && hostname !== 'rit-central-event-management-portal-kappa.vercel.app')) {
+    if (hostname.endsWith('github.io')) {
       return 'https://rit-central-event-management-portal-kappa.vercel.app/api';
     }
     return '/api';
@@ -543,8 +121,18 @@ const apiService = {
       headers.set('Authorization', `Bearer ${appState.authToken}`);
     }
 
-    const response = await fetch(`${this.baseUrl}${path}`, { ...options, headers });
-    const result = await response.json().catch(() => null);
+    let response;
+    try {
+      response = await fetch(`${this.baseUrl}${path}`, { ...options, headers });
+    } catch {
+      throw new Error('Unable to reach the portal API server. Make sure the backend is running.');
+    }
+
+    const contentType = response.headers.get('content-type') || '';
+    const result = contentType.includes('application/json')
+      ? await response.json().catch(() => null)
+      : null;
+
     if (!response.ok) {
       throw new Error(result && result.error ? result.error : `Request failed (${response.status}).`);
     }
@@ -553,139 +141,74 @@ const apiService = {
 
   async checkHealth() {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 3000);
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
     try {
       const res = await fetch(`${this.baseUrl}/health`, { signal: controller.signal });
       const contentType = res.headers.get('content-type') || '';
       const health = contentType.includes('application/json')
-        ? await res.json()
+        ? await res.json().catch(() => null)
         : null;
+
       if (res.ok && health && health.status === 'ok' && health.database === 'MongoDB') {
         updateBackendStatus(true);
         appState.apiStatusKnown = true;
         await this.syncAllFromBackend();
-        if (appState.activeView === 'home') loadHomeView();
         return true;
       }
-    } catch (e) {
-      // offline
+
+      const errorMsg = (health && health.error)
+        ? `Database connection error: ${health.error}`
+        : `Portal API health check failed (${res.status}).`;
+      updateBackendStatus(false, errorMsg);
+      appState.apiStatusKnown = true;
+      return false;
+    } catch {
+      updateBackendStatus(false, 'Unable to connect to the RIT Portal API. Please ensure the server and MongoDB are running.');
+      appState.apiStatusKnown = true;
+      return false;
     } finally {
       clearTimeout(timeoutId);
     }
-    updateBackendStatus(false);
-    appState.apiStatusKnown = true;
-    return false;
   },
 
   async syncAllFromBackend() {
     if (!appState.isApiConnected) return;
     try {
-      const [departmentsData, eventsData, visitorsData, notificationsData] = await Promise.all([
+      const [departmentsData, eventsData, overviewData, visitorsData, notificationsData] = await Promise.all([
         this.request('/departments'),
         this.request('/events'),
+        this.request('/analytics/overview'),
         this.request('/analytics/visitors'),
         this.request('/notifications')
       ]);
-      departments = departmentsData;
-      events = eventsData;
-      visitorStats = visitorsData.daily || [];
-      notifications = notificationsData.map(notification => ({
-        ...notification,
-        unread: !notification.is_read,
-        time: new Date(notification.created_at).toLocaleString()
-      }));
-      syncLocalStorage('departments');
-      syncLocalStorage('events');
-      syncLocalStorage('notifications');
+      departments = Array.isArray(departmentsData) ? departmentsData : [];
+      events = Array.isArray(eventsData) ? eventsData : [];
+      overviewStats = overviewData || null;
+      visitorStats = (visitorsData && Array.isArray(visitorsData.daily)) ? visitorsData.daily : [];
+      notifications = Array.isArray(notificationsData)
+        ? notificationsData.map(notification => ({
+            ...notification,
+            unread: !notification.is_read,
+            time: new Date(notification.created_at).toLocaleString()
+          }))
+        : [];
+      setApiErrorBanner(null);
       renderNotifications();
+      if (appState.activeView === 'home') loadHomeView();
     } catch (e) {
-      console.warn('Backend sync failed, using local cache:', e);
+      console.error('Backend sync failed:', e);
+      setApiErrorBanner(`Failed to load portal data: ${e.message}`);
     }
   }
 };
 
-// Initialize and persistence hooks
-function initDatabase() {
-  // Clear stale local storage format to force migration (FE department, BBA addition and rich event updates)
-  const storedDepts = localStorage.getItem('rit_departments');
-  const storedEvents = localStorage.getItem('rit_events');
-
-  let needsReset = false;
-  if (storedDepts) {
-    try {
-      const parsed = JSON.parse(storedDepts);
-      if (parsed.length !== DEFAULT_DEPARTMENTS.length || !storedDepts.includes('B.Des') || !storedDepts.includes('AUTO') || !storedDepts.includes('DIPLOMA')) {
-        needsReset = true;
-      }
-    } catch (e) {
-      needsReset = true;
-    }
-  }
-
-  if (storedDepts && (needsReset || !storedDepts.includes('B.Des') || !storedDepts.includes('AUTO') || !storedDepts.includes('DIPLOMA') || !storedEvents || !storedEvents.includes('CodeDash'))) {
-    localStorage.removeItem('rit_departments');
-    localStorage.removeItem('rit_users');
-    localStorage.removeItem('rit_events');
-    localStorage.removeItem('rit_registrations');
-    localStorage.removeItem('rit_audit_logs');
-    localStorage.removeItem('rit_achievements');
-    localStorage.removeItem('rit_notifications');
-  }
-
-  if (!localStorage.getItem('rit_departments')) {
-    localStorage.setItem('rit_departments', JSON.stringify(DEFAULT_DEPARTMENTS));
-  }
-  if (!localStorage.getItem('rit_users')) {
-    localStorage.setItem('rit_users', JSON.stringify([]));
-  }
-  if (!localStorage.getItem('rit_events')) {
-    localStorage.setItem('rit_events', JSON.stringify(DEFAULT_EVENTS));
-  }
-  if (!localStorage.getItem('rit_registrations')) {
-    localStorage.setItem('rit_registrations', JSON.stringify(DEFAULT_REGISTRATIONS));
-  }
-  if (!localStorage.getItem('rit_audit_logs')) {
-    localStorage.setItem('rit_audit_logs', JSON.stringify(DEFAULT_LOGS));
-  }
-  if (!localStorage.getItem('rit_achievements')) {
-    localStorage.setItem('rit_achievements', JSON.stringify(DEFAULT_ACHIEVEMENTS));
-  }
-  if (!localStorage.getItem('rit_notifications')) {
-    localStorage.setItem('rit_notifications', JSON.stringify(DEFAULT_NOTIFICATIONS));
-  }
-
-  // Load from local storage into application memory
-  departments = JSON.parse(localStorage.getItem('rit_departments'));
-  users = sanitizeClientUsers(JSON.parse(localStorage.getItem('rit_users')));
-  localStorage.setItem('rit_users', JSON.stringify(users));
-  events = JSON.parse(localStorage.getItem('rit_events'));
-  registrations = JSON.parse(localStorage.getItem('rit_registrations'));
-  auditLogs = JSON.parse(localStorage.getItem('rit_audit_logs'));
-  achievements = JSON.parse(localStorage.getItem('rit_achievements'));
-  notifications = JSON.parse(localStorage.getItem('rit_notifications'));
-  visitorStats = DEFAULT_VISITOR_STATS;
-}
-
-function syncLocalStorage(key) {
-  if (key === 'departments' || !key) localStorage.setItem('rit_departments', JSON.stringify(departments));
-  if (key === 'users' || !key) {
-    users = sanitizeClientUsers(users);
-    localStorage.setItem('rit_users', JSON.stringify(users));
-  }
-  if (key === 'events' || !key) localStorage.setItem('rit_events', JSON.stringify(events));
-  if (key === 'registrations' || !key) localStorage.setItem('rit_registrations', JSON.stringify(registrations));
-  if (key === 'audit_logs' || !key) localStorage.setItem('rit_audit_logs', JSON.stringify(auditLogs));
-  if (key === 'achievements' || !key) localStorage.setItem('rit_achievements', JSON.stringify(achievements));
-  if (key === 'notifications' || !key) localStorage.setItem('rit_notifications', JSON.stringify(notifications));
-}
-
-// --- 2. AUDIT LOG GENERATOR & DEVICE ANALYSIS ---
+// --- 2. AUDIT LOG HELPER & DEVICE ANALYSIS ---
 
 function getSystemSignature() {
   const ua = navigator.userAgent;
   let browser = 'Unknown Browser';
   let os = 'Unknown OS';
-  
+
   if (ua.includes('Chrome')) browser = 'Chrome';
   else if (ua.includes('Firefox')) browser = 'Firefox';
   else if (ua.includes('Safari') && !ua.includes('Chrome')) browser = 'Safari';
@@ -700,27 +223,23 @@ function getSystemSignature() {
   return `${browser} / ${os}`;
 }
 
-function generateMockIP() {
-  // Simple generator to resemble local client networks
-  return `10.45.12.${Math.floor(Math.random() * 250) + 1}`;
-}
-
 function addAuditLog(action, beforeData = 'N/A', afterData = 'N/A') {
-  const operator = appState.user ? appState.user.fullName : 'Guest Visitor';
-  const dept = appState.user ? (appState.user.role === 'super_admin' ? 'Super Admin' : appState.user.departmentCode) : 'Public';
-  
-  const newLog = {
-    timestamp: new Date().toISOString(),
-    user: operator,
-    department: dept,
-    ip: generateMockIP(),
-    env: getSystemSignature(),
-    action: action,
-    details: `${beforeData} \u2192 ${afterData}`
-  };
+  if (!appState.authToken || !appState.isApiConnected) return;
+  const operator = appState.user ? appState.user.fullName : 'Authenticated User';
+  const dept = appState.user
+    ? (appState.user.role === 'super_admin' ? 'Super Admin' : (appState.user.departmentCode || 'Department'))
+    : 'Public';
 
-  auditLogs.unshift(newLog); // Prepend to show latest logs first
-  syncLocalStorage('audit_logs');
+  apiService.request('/audit-logs', {
+    method: 'POST',
+    body: JSON.stringify({
+      user: operator,
+      department: dept,
+      env: getSystemSignature(),
+      action,
+      details: `${beforeData} \u2192 ${afterData}`
+    })
+  }).catch(err => console.warn('Audit log write skipped:', err.message));
 }
 
 // --- 3. CORE ROUTING & BREADCRUMBS ENGINE ---
@@ -1033,17 +552,17 @@ function resetEventFilters() {
 
 function renderStatsSection() {
   const currentDate = getLocalDateString();
-  const total = events.filter(e => e.status === 'Published').length;
-  const upcoming = events.filter(e => e.status === 'Published' && e.event_date >= currentDate).length;
-  const completed = total - upcoming;
+  const total = overviewStats ? overviewStats.totalEvents : events.filter(e => e.status === 'Published').length;
+  const upcoming = overviewStats ? overviewStats.upcomingEvents : events.filter(e => e.status === 'Published' && e.event_date >= currentDate).length;
+  const completed = overviewStats ? overviewStats.completedEvents : (total - upcoming);
 
-  document.getElementById('stat-depts').innerText = departments.length;
+  document.getElementById('stat-depts').innerText = overviewStats ? overviewStats.totalDepartments : departments.length;
   document.getElementById('stat-events').innerText = total;
   document.getElementById('stat-upcoming').innerText = upcoming;
   document.getElementById('stat-completed').innerText = completed;
   const participantEl = document.getElementById('stat-participants');
   if (participantEl) {
-    participantEl.innerText = registrations.length || 0;
+    participantEl.innerText = overviewStats ? overviewStats.totalParticipants : registrations.length || 0;
   }
 }
 
@@ -1642,60 +1161,84 @@ function loadDepartmentView(deptId) {
   // 5. Gallery Panel
   renderDepartmentGallery(deptEvents);
 
-  // 6. Faculty Coordinators Panel
+  // 6 & 7. Faculty and Student Coordinators Panels (loaded from API / department events)
   const facultyGrid = document.getElementById('dept-faculty-grid');
-  const deptCoordinatorsData = DEFAULT_COORDINATORS[dept.id] || {
-    faculty: [
-      { name: 'Dr. Head of Department', role: `${dept.code} Department Head`, email: `hod.${dept.code.toLowerCase()}@rit.edu`, phone: '02342-220329', room: `${dept.code} Faculty Wing` }
-    ],
-    students: [
-      { name: 'Lead Student Coordinator', role: 'Student Association Head', email: `student.${dept.code.toLowerCase()}@rit.edu`, phone: '9876543210', year: 'Final Year B.Tech' }
-    ]
+  const studentsGrid = document.getElementById('dept-students-grid');
+
+  const renderCoordinators = (facultyList, studentList) => {
+    if (facultyList.length === 0) {
+      facultyGrid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 2rem; background-color: var(--bg-secondary); border-radius: 16px; border: 1px solid var(--border-color);"><p style="color: var(--text-secondary);">No faculty coordinators listed for ${dept.code} yet.</p></div>`;
+    } else {
+      facultyGrid.innerHTML = '';
+      facultyList.forEach(person => {
+        const card = document.createElement('div');
+        card.className = 'coordinator-card';
+        card.innerHTML = `
+          <div class="coordinator-avatar">${person.name.charAt(0)}</div>
+          <h4 class="coordinator-name">${person.name}</h4>
+          <div class="coordinator-role">${person.role}</div>
+          ${person.email ? `<div class="coordinator-contact"><a href="mailto:${person.email}" style="color: var(--accent-color);">${person.email}</a></div>` : ''}
+          ${person.phone ? `<div class="coordinator-contact">${person.phone}</div>` : ''}
+        `;
+        facultyGrid.appendChild(card);
+      });
+    }
+
+    if (studentList.length === 0) {
+      studentsGrid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 2rem; background-color: var(--bg-secondary); border-radius: 16px; border: 1px solid var(--border-color);"><p style="color: var(--text-secondary);">No student coordinators listed for ${dept.code} yet.</p></div>`;
+    } else {
+      studentsGrid.innerHTML = '';
+      studentList.forEach(student => {
+        const card = document.createElement('div');
+        card.className = 'coordinator-card';
+        card.innerHTML = `
+          <div class="coordinator-avatar" style="background: linear-gradient(135deg, #c2410c, #9a3412);">${student.name.charAt(0)}</div>
+          <h4 class="coordinator-name">${student.name}</h4>
+          <div class="coordinator-role" style="color: var(--accent-color);">${student.role}</div>
+          ${student.phone ? `<div class="coordinator-contact">${student.phone}</div>` : ''}
+        `;
+        studentsGrid.appendChild(card);
+      });
+    }
   };
 
-  facultyGrid.innerHTML = '';
-  deptCoordinatorsData.faculty.forEach(person => {
-    const card = document.createElement('div');
-    card.className = 'coordinator-card';
-    card.innerHTML = `
-      <div class="coordinator-avatar">${person.name.charAt(0)}</div>
-      <h4 class="coordinator-name">${person.name}</h4>
-      <div class="coordinator-role">${person.role}</div>
-      <div class="coordinator-contact">
-        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-        <a href="mailto:${person.email}" style="color: var(--accent-color);">${person.email}</a>
-      </div>
-      <div class="coordinator-contact">
-        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-        ${person.phone}
-      </div>
-      ${person.room ? `<p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.5rem;">Office: ${person.room}</p>` : ''}
-    `;
-    facultyGrid.appendChild(card);
+  const facultyMap = new Map();
+  const studentMap = new Map();
+  deptEvents.forEach(ev => {
+    if (ev.faculty_coordinator && !facultyMap.has(ev.faculty_coordinator)) {
+      facultyMap.set(ev.faculty_coordinator, {
+        name: ev.faculty_coordinator,
+        role: `Faculty Coordinator (${ev.title})`,
+        phone: ev.contact_1 || ''
+      });
+    }
+    if (ev.student_coordinator && !studentMap.has(ev.student_coordinator)) {
+      studentMap.set(ev.student_coordinator, {
+        name: ev.student_coordinator,
+        role: `Student Coordinator (${ev.title})`,
+        phone: ev.contact_2 || ev.contact_1 || ''
+      });
+    }
   });
+  renderCoordinators([...facultyMap.values()], [...studentMap.values()]);
 
-  // 7. Student Coordinators Panel
-  const studentsGrid = document.getElementById('dept-students-grid');
-  studentsGrid.innerHTML = '';
-  deptCoordinatorsData.students.forEach(student => {
-    const card = document.createElement('div');
-    card.className = 'coordinator-card';
-    card.innerHTML = `
-      <div class="coordinator-avatar" style="background: linear-gradient(135deg, #c2410c, #9a3412);">${student.name.charAt(0)}</div>
-      <h4 class="coordinator-name">${student.name}</h4>
-      <div class="coordinator-role" style="color: var(--accent-color);">${student.role}</div>
-      ${student.year ? `<p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.5rem;">${student.year}</p>` : ''}
-      <div class="coordinator-contact">
-        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-        <a href="mailto:${student.email}" style="color: var(--accent-color);">${student.email}</a>
-      </div>
-      <div class="coordinator-contact">
-        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-        ${student.phone}
-      </div>
-    `;
-    studentsGrid.appendChild(card);
-  });
+  if (appState.isApiConnected) {
+    apiService.request(`/departments/${dept.id}`)
+      .then(deptDetails => {
+        if (deptDetails && Array.isArray(deptDetails.users)) {
+          deptDetails.users.forEach(u => {
+            if (!facultyMap.has(u.full_name)) {
+              facultyMap.set(u.full_name, {
+                name: u.full_name,
+                role: `${dept.code} Department Coordinator`
+              });
+            }
+          });
+          renderCoordinators([...facultyMap.values()], [...studentMap.values()]);
+        }
+      })
+      .catch(err => console.warn('Could not refresh department details:', err.message));
+  }
 }
 
 function renderDepartmentGallery(deptEvents) {
@@ -1937,9 +1480,17 @@ function loadEventDetailsView(eventId) {
     return;
   }
 
-  // Increment event view count
+  // Increment event view count via API
   event.views = (event.views || 0) + 1;
-  syncLocalStorage('events');
+  if (appState.isApiConnected) {
+    apiService.request(`/events/${event.id}`)
+      .then(updated => {
+        if (updated && typeof updated.views === 'number') {
+          event.views = updated.views;
+        }
+      })
+      .catch(err => console.warn('Could not track event view:', err.message));
+  }
 
   const dept = departments.find(d => d.id === event.department_id);
   const currentDate = getLocalDateString();
@@ -2428,9 +1979,12 @@ async function downloadRulebookPDF(event) {
 
   doc.save(`${event.title.replace(/\s+/g, '_')}_Rulebook.pdf`);
   
-  // Track downloads
+  // Track downloads via API
   event.downloads = (event.downloads || 0) + 1;
-  syncLocalStorage('events');
+  if (appState.isApiConnected) {
+    apiService.request(`/events/${event.id}/download`, { method: 'POST' })
+      .catch(err => console.warn('Could not track download:', err.message));
+  }
   showToast("Official Rulebook PDF compiled and downloaded!");
 }
 
@@ -2595,9 +2149,12 @@ async function downloadBrochurePDF(event) {
 
   doc.save(`${event.title.replace(/\s+/g, '_')}_Brochure.pdf`);
   
-  // Track downloads
+  // Track downloads via API
   event.downloads = (event.downloads || 0) + 1;
-  syncLocalStorage('events');
+  if (appState.isApiConnected) {
+    apiService.request(`/events/${event.id}/download`, { method: 'POST' })
+      .catch(err => console.warn('Could not track download:', err.message));
+  }
   showToast("Brochure PDF compiled and downloaded!");
 }
 
@@ -2754,43 +2311,33 @@ document.getElementById('public-reg-form').onsubmit = async (e) => {
     const txId = document.getElementById('reg-form-txid').value.trim();
 
     let newReg;
-    if (appState.isApiConnected) {
-      try {
-        const response = await apiService.request('/registrations', {
-          method: 'POST',
-          body: JSON.stringify({
-            event_id: activeRegisteringEvent.id,
-            name: nameVal,
-            email: emailVal,
-            department_id: studentDeptId,
-            tx_id: txId,
-            paid: activeRegisteringEvent.fees.toLowerCase() === 'free' || txId !== ''
-          })
-        });
-        newReg = {
-          ...response.registration,
-          ticket_id: response.registration.ticketId,
-          checked_in: false
-        };
-      } catch (error) {
-        showToast(`Registration was not saved: ${error.message}`);
-        return;
-      }
-    } else {
+    try {
+      const response = await apiService.request('/registrations', {
+        method: 'POST',
+        body: JSON.stringify({
+          event_id: activeRegisteringEvent.id,
+          name: nameVal,
+          email: emailVal,
+          department_id: studentDeptId,
+          tx_id: txId,
+          paid: activeRegisteringEvent.fees.toLowerCase() === 'free' || txId !== ''
+        })
+      });
       newReg = {
-        id: registrations.length + 1,
-        event_id: activeRegisteringEvent.id,
-        name: nameVal,
-        email: emailVal,
-        department_id: studentDeptId,
-        ticket_id: `RIT-REG-${Math.floor(100000 + Math.random() * 900000)}`,
-        paid: activeRegisteringEvent.fees.toLowerCase() === 'free' || txId !== '',
+        ...response.registration,
+        ticket_id: response.registration.ticketId,
         checked_in: false
       };
+    } catch (error) {
+      showToast(`Registration failed: ${error.message}`);
+      return;
     }
 
     registrations.push(newReg);
-    syncLocalStorage('registrations');
+    if (overviewStats) {
+      overviewStats.totalParticipants = (overviewStats.totalParticipants || 0) + 1;
+      renderStatsSection();
+    }
 
     // Trigger system audit logging
     addAuditLog(`Student Registered for ${activeRegisteringEvent.title}`, 'N/A', `Ticket ID: ${newReg.ticket_id}`);
@@ -2874,31 +2421,26 @@ document.getElementById('certificate-form').onsubmit = async (e) => {
 
   let foundReg;
   let event;
-  if (appState.isApiConnected) {
-    try {
-      const verified = await apiService.request(`/registrations/verify/${encodeURIComponent(searchVal)}`);
-      foundReg = {
-        ticket_id: verified.ticketId,
-        name: verified.studentName,
-        email: verified.studentEmail,
-        checked_in: verified.checkedIn
-      };
-      event = {
-        title: verified.eventTitle,
-        category: verified.eventCategory,
-        academic_year: verified.academicYear,
-        event_date: verified.eventDate,
-        department_id: departments.find(department => department.code === verified.departmentCode)?.id,
-        department_name: verified.departmentName
-      };
-    } catch (error) {
-      errorAlert.innerText = error.message;
-      errorAlert.classList.remove('hidden');
-      return;
-    }
-  } else {
-    foundReg = registrations.find(r => r.ticket_id.toUpperCase() === searchVal || r.email.toUpperCase() === searchVal);
-    if (foundReg) event = events.find(evt => evt.id === foundReg.event_id);
+  try {
+    const verified = await apiService.request(`/registrations/verify/${encodeURIComponent(searchVal)}`);
+    foundReg = {
+      ticket_id: verified.ticketId,
+      name: verified.studentName,
+      email: verified.studentEmail,
+      checked_in: verified.checkedIn
+    };
+    event = {
+      title: verified.eventTitle,
+      category: verified.eventCategory,
+      academic_year: verified.academicYear,
+      event_date: verified.eventDate,
+      department_id: departments.find(department => department.code === verified.departmentCode)?.id,
+      department_name: verified.departmentName
+    };
+  } catch (error) {
+    errorAlert.innerText = error.message;
+    errorAlert.classList.remove('hidden');
+    return;
   }
 
   if (foundReg) {
@@ -3198,28 +2740,21 @@ function loadDashboardTable() {
   });
 }
 
-function approveEvent(id) {
+async function approveEvent(id) {
   const idx = events.findIndex(item => item.id === id);
-  if (idx !== -1) {
-    const beforeStatus = events[idx].status;
-    events[idx].status = 'Published';
-    syncLocalStorage('events');
-    addAuditLog(`Approved Pending Event`, `Status: ${beforeStatus}`, `Status: Published (${events[idx].title})`);
-    
-    // Add success notification
-    const newNotif = {
-      id: Date.now(),
-      title: `Event Approved: ${events[idx].title}`,
-      message: `Director & Super Admin approved submission for publication.`,
-      time: 'Just now',
-      unread: true
-    };
-    notifications.unshift(newNotif);
-    syncLocalStorage('notifications');
-    renderNotifications();
+  if (idx === -1) return;
 
+  try {
+    const result = await apiService.request(`/events/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'Published' })
+    });
+    events[idx] = result.event || { ...events[idx], status: 'Published' };
+    await apiService.syncAllFromBackend();
     showDashboardAlert('success', `Event '${events[idx].title}' has been successfully approved and is now public!`);
     loadDashboardTable();
+  } catch (error) {
+    showDashboardAlert('danger', `Failed to approve event: ${error.message}`);
   }
 }
 
@@ -3233,38 +2768,30 @@ function openRejectModal(id) {
   document.getElementById('reject-modal').classList.remove('hidden');
 }
 
-function handleRejectFormSubmit(e) {
+async function handleRejectFormSubmit(e) {
   e.preventDefault();
   const eventId = appState.rejectEventId;
   const reason = document.getElementById('reject-reason').value.trim();
   const idx = events.findIndex(item => item.id === eventId);
-  if (idx !== -1) {
-    const beforeStatus = events[idx].status;
-    events[idx].status = 'Rejected';
-    events[idx].rejection_reason = reason;
-    syncLocalStorage('events');
-    addAuditLog('Rejected Pending Event', `Status: ${beforeStatus}`, `Status: Rejected - Reason: ${reason} (${events[idx].title})`);
-    
-    // Add warning notification
-    const newNotif = {
-      id: Date.now(),
-      title: `Event Submission Rejected: ${events[idx].title}`,
-      message: `Rejection Feedback: "${reason}"`,
-      time: 'Just now',
-      unread: true
-    };
-    notifications.unshift(newNotif);
-    syncLocalStorage('notifications');
-    renderNotifications();
+  if (idx === -1) return;
 
+  try {
+    const result = await apiService.request(`/events/${eventId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'Rejected', feedback: reason })
+    });
+    events[idx] = result.event || { ...events[idx], status: 'Rejected', rejection_reason: reason };
+    await apiService.syncAllFromBackend();
     showDashboardAlert('warning', `Event '${events[idx].title}' has been marked as Rejected. Feedback recorded and notification dispatched.`);
     document.getElementById('reject-modal').classList.add('hidden');
     loadDashboardTable();
+  } catch (error) {
+    showDashboardAlert('danger', `Failed to reject event: ${error.message}`);
   }
 }
 
 // B. Manage Registrations Dashboard
-function loadRegistrationsPane() {
+async function loadRegistrationsPane() {
   const select = document.getElementById('reg-event-select');
   const tbody = document.getElementById('dash-registrations-table-body');
   
@@ -3293,10 +2820,28 @@ function loadRegistrationsPane() {
     select.value = prevSelectedValue;
   }
 
-  select.onchange = renderRegistrationsTable;
+  select.onchange = () => fetchAndRenderRegistrations();
   document.getElementById('reg-search-input').oninput = renderRegistrationsTable;
 
-  renderRegistrationsTable();
+  await fetchAndRenderRegistrations();
+}
+
+async function fetchAndRenderRegistrations() {
+  const select = document.getElementById('reg-event-select');
+  const tbody = document.getElementById('dash-registrations-table-body');
+  if (!select.value) return;
+
+  const eventId = parseInt(select.value);
+  try {
+    const eventRegs = await apiService.request(`/registrations/event/${eventId}`);
+    registrations = [
+      ...registrations.filter(r => r.event_id !== eventId),
+      ...eventRegs
+    ];
+    renderRegistrationsTable();
+  } catch (error) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 2rem; color: var(--error-color)">Failed to load registrations: ${error.message}</td></tr>`;
+  }
 }
 
 function renderRegistrationsTable() {
@@ -3345,21 +2890,17 @@ function renderRegistrationsTable() {
       const idx = registrations.findIndex(r => r.id === reg.id);
       if (idx !== -1) {
         const checkedIn = e.target.checked;
-        if (appState.isApiConnected) {
-          try {
-            await apiService.request(`/registrations/${reg.id}/checkin`, {
-              method: 'PATCH'
-            });
-          } catch (error) {
-            e.target.checked = reg.checked_in;
-            showToast(`Attendance was not saved: ${error.message}`);
-            return;
-          }
+        try {
+          await apiService.request(`/registrations/${reg.id}/checkin`, {
+            method: 'PATCH'
+          });
+          registrations[idx].checked_in = checkedIn;
+          addAuditLog(`Participant Attendance Check-In`, `Checked: ${reg.checked_in}`, `Checked: ${checkedIn} (Ticket: ${reg.ticket_id})`);
+          showToast(`Attendance updated: ${reg.name}`);
+        } catch (error) {
+          e.target.checked = reg.checked_in;
+          showToast(`Attendance was not saved: ${error.message}`);
         }
-        registrations[idx].checked_in = checkedIn;
-        syncLocalStorage('registrations');
-        addAuditLog(`Participant Attendance Check-In`, `Checked: ${reg.checked_in}`, `Checked: ${checkedIn} (Ticket: ${reg.ticket_id})`);
-        showToast(`Attendance checked: ${reg.name}`);
       }
     };
   });
@@ -3443,49 +2984,34 @@ document.getElementById('dept-form').onsubmit = async (e) => {
       banner_image: bannerVal,
       description: descVal
     };
-    if (appState.isApiConnected) {
-      try {
-        departments.push(await apiService.request('/departments', {
-          method: 'POST',
-          body: JSON.stringify(departmentData)
-        }));
-      } catch (error) {
-        showDashboardAlert('danger', `Department was not saved: ${error.message}`);
-        return;
-      }
-    } else {
-      const newId = departments.length > 0 ? Math.max(...departments.map(d => d.id)) + 1 : 1;
-      departments.push({ id: newId, ...departmentData });
+    try {
+      departments.push(await apiService.request('/departments', {
+        method: 'POST',
+        body: JSON.stringify(departmentData)
+      }));
+    } catch (error) {
+      showDashboardAlert('danger', `Department was not saved: ${error.message}`);
+      return;
     }
-    syncLocalStorage('departments');
-    addAuditLog('Created Department', 'N/A', `${codeVal}: ${nameVal}`);
     showDashboardAlert('success', `Department '${codeVal}' added successfully!`);
   } else {
-    // CRUD Update
     const idx = departments.findIndex(d => d.id === activeDeptEditId);
     if (idx !== -1) {
-      const beforeStr = `${departments[idx].code}: ${departments[idx].name}`;
       const departmentData = {
         code: codeVal,
         name: nameVal,
         banner_image: bannerVal,
         description: descVal
       };
-      if (appState.isApiConnected) {
-        try {
-          departments[idx] = await apiService.request(`/departments/${activeDeptEditId}`, {
-            method: 'PUT',
-            body: JSON.stringify(departmentData)
-          });
-        } catch (error) {
-          showDashboardAlert('danger', `Department was not updated: ${error.message}`);
-          return;
-        }
-      } else {
-        departments[idx] = { ...departments[idx], ...departmentData };
+      try {
+        departments[idx] = await apiService.request(`/departments/${activeDeptEditId}`, {
+          method: 'PUT',
+          body: JSON.stringify(departmentData)
+        });
+      } catch (error) {
+        showDashboardAlert('danger', `Department was not updated: ${error.message}`);
+        return;
       }
-      syncLocalStorage('departments');
-      addAuditLog('Updated Department', beforeStr, `${codeVal}: ${nameVal}`);
       showDashboardAlert('success', `Department details for '${codeVal}' updated!`);
     }
   }
@@ -3502,19 +3028,16 @@ async function deleteDepartment(id) {
     return;
   }
 
-  if (appState.isApiConnected) {
-    try {
-      await apiService.request(`/departments/${id}`, { method: 'DELETE' });
-    } catch (error) {
-      showDashboardAlert('danger', `Department was not deleted: ${error.message}`);
-      return;
-    }
+  try {
+    await apiService.request(`/departments/${id}`, { method: 'DELETE' });
+  } catch (error) {
+    showDashboardAlert('danger', `Department was not deleted: ${error.message}`);
+    return;
   }
 
   departments = departments.filter(d => d.id !== id);
-  syncLocalStorage('departments');
-  addAuditLog('Deleted Department', `${dept.code}: ${dept.name}`, 'Deleted');
-  showDashboardAlert('success', `Department '${dept.code}' and coordinator logins removed.`);
+  events = events.filter(ev => ev.department_id !== id);
+  showDashboardAlert('success', `Department '${dept.code}' and linked records removed.`);
   loadDepartmentsPane();
 }
 
@@ -3675,13 +3198,10 @@ document.getElementById('admin-form').onsubmit = async (e) => {
       showDashboardAlert('danger', `Admin account was not saved: ${error.message}`);
       return;
     }
-    syncLocalStorage('users');
-    addAuditLog('Created Coordinator Account', 'N/A', `${userVal} (${nameVal})`);
     showDashboardAlert('success', `Coordinator account for '${nameVal}' created successfully.`);
   } else {
     const idx = users.findIndex(u => u.id === activeAdminEditId);
     if (idx !== -1) {
-      const beforeStr = `${users[idx].full_name} (${users[idx].role})`;
       const userData = {
         full_name: nameVal,
         role: roleVal,
@@ -3710,8 +3230,6 @@ document.getElementById('admin-form').onsubmit = async (e) => {
         showDashboardAlert('danger', `Admin account was not updated: ${error.message}`);
         return;
       }
-      syncLocalStorage('users');
-      addAuditLog('Updated Coordinator Account', beforeStr, `${userVal} (${nameVal})`);
       showDashboardAlert('success', `Credentials for '${nameVal}' updated.`);
     }
   }
@@ -3739,24 +3257,20 @@ async function deleteAdmin(id) {
     return;
   }
 
-  if (appState.isApiConnected) {
-    try {
-      await apiService.request(`/auth/users/${id}`, { method: 'DELETE' });
-    } catch (error) {
-      showDashboardAlert('danger', `Admin account was not deleted: ${error.message}`);
-      return;
-    }
+  try {
+    await apiService.request(`/auth/users/${id}`, { method: 'DELETE' });
+  } catch (error) {
+    showDashboardAlert('danger', `Admin account was not deleted: ${error.message}`);
+    return;
   }
 
   users = users.filter(u => u.id !== id);
-  syncLocalStorage('users');
-  addAuditLog('Deleted Coordinator Account', `${usr.username} (${usr.full_name})`, 'Deleted');
   showDashboardAlert('success', `Account credentials for '${usr.full_name}' removed.`);
   loadAdminsPane();
 }
 
 // E. Audit Logs Search Desk
-function loadLogsPane() {
+async function loadLogsPane() {
   const deptFilter = document.getElementById('logs-filter-dept');
   deptFilter.innerHTML = '<option value="">All Departments</option>';
   departments.forEach(d => {
@@ -3770,7 +3284,13 @@ function loadLogsPane() {
   document.getElementById('logs-search').oninput = renderLogsTable;
   document.getElementById('logs-filter-date').onchange = renderLogsTable;
 
-  renderLogsTable();
+  try {
+    auditLogs = await apiService.request('/audit-logs');
+    renderLogsTable();
+  } catch (error) {
+    document.getElementById('dash-logs-table-body').innerHTML =
+      `<tr><td colspan="7" style="text-align: center; padding: 2rem; color: var(--error-color)">Failed to load audit logs: ${error.message}</td></tr>`;
+  }
 }
 
 function renderLogsTable() {
@@ -3818,16 +3338,18 @@ function renderLogsTable() {
 }
 
 // Clear logs action
-document.getElementById('btn-logs-clear').onclick = () => {
+document.getElementById('btn-logs-clear').onclick = async () => {
   if (!window.confirm("Purge system audit history permanently? This action requires compliance logging.")) {
     return;
   }
-  const beforeLen = auditLogs.length;
-  auditLogs = [];
-  syncLocalStorage('audit_logs');
-  addAuditLog("System Logs History Cleared", `${beforeLen} logs`, "0 logs");
-  showDashboardAlert('success', "Audit history purged.");
-  renderLogsTable();
+  try {
+    await apiService.request('/audit-logs', { method: 'DELETE' });
+    auditLogs = await apiService.request('/audit-logs');
+    showDashboardAlert('success', "Audit history purged.");
+    renderLogsTable();
+  } catch (error) {
+    showDashboardAlert('danger', `Failed to clear audit logs: ${error.message}`);
+  }
 };
 
 // Excel and PDF Exports binds
@@ -3930,61 +3452,49 @@ async function exportRegistrationsToPDF(list, event) {
   showToast("Registrants PDF report compiled and downloaded!");
 }
 
-// Backup DB snapshot
-document.getElementById('btn-backup-db').onclick = () => {
-  const dbSnapshot = {
-    departments: departments,
-    users: sanitizeClientUsers(users),
-    events: events,
-    registrations: registrations,
-    auditLogs: auditLogs
-  };
-
-  const jsonStr = JSON.stringify(dbSnapshot, null, 2);
-  const blob = new Blob([jsonStr], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `RIT_EventPortal_Backup_${new Date().toISOString().slice(0, 10)}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-  
-  addAuditLog("System Database Backup Downloaded", "N/A", "Backup JSON file generated.");
-  showToast("Database state backup JSON downloaded!");
+// Backup DB snapshot via API
+document.getElementById('btn-backup-db').onclick = async () => {
+  try {
+    const dbSnapshot = await apiService.request('/backup/export');
+    const jsonStr = JSON.stringify(dbSnapshot, null, 2);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `RIT_EventPortal_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast("Database state backup JSON downloaded!");
+  } catch (error) {
+    showDashboardAlert('danger', `Backup export failed: ${error.message}`);
+  }
 };
 
-// Restore DB snapshot
+// Restore DB snapshot via API
 document.getElementById('db-restore-file').onchange = (event) => {
   const file = event.target.files[0];
   if (!file) return;
 
   const reader = new FileReader();
-  reader.onload = (e) => {
+  reader.onload = async (e) => {
     try {
-      const data = JSON.parse(e.target.result);
-      if (data.departments && data.users && data.events && data.registrations && data.auditLogs) {
-        // Overwrite memory variables
-        departments = data.departments;
-        users = sanitizeClientUsers(data.users);
-        events = data.events;
-        registrations = data.registrations;
-        auditLogs = data.auditLogs;
-
-        // Persist back to local storage
-        syncLocalStorage();
-        
-        addAuditLog("System Database Restored from Backup", "N/A", `Restored from file: ${file.name}`);
-        showToast("Database restored successfully! Re-rendering page...");
-        
-        // Reload dashboard views to render restored data
-        loadDashboardView();
-      } else {
+      const parsed = JSON.parse(e.target.result);
+      const dataPayload = parsed.data ? parsed.data : parsed;
+      if (!dataPayload.departments || !dataPayload.events) {
         alert("Invalid database backup file format. Missing core list attributes.");
+        return;
       }
+      await apiService.request('/backup/restore', {
+        method: 'POST',
+        body: JSON.stringify({ data: dataPayload })
+      });
+      await apiService.syncAllFromBackend();
+      showToast("Database restored successfully! Reloading dashboard...");
+      loadDashboardView();
     } catch (err) {
-      alert("Failed to parse the backup JSON file. Ensure correct format.");
+      showDashboardAlert('danger', `Restore failed: ${err.message}`);
     }
   };
   reader.readAsText(file);
@@ -4141,7 +3651,7 @@ async function loadAnalyticsPane() {
   });
 
   // 5. Chart 5: 14-Day Visitor Velocity & Sources Distribution
-  const stats = (typeof visitorStats !== 'undefined' && visitorStats.length > 0) ? visitorStats : DEFAULT_VISITOR_STATS;
+  const stats = Array.isArray(visitorStats) ? visitorStats : [];
   const totalVisitors = stats.reduce((sum, s) => sum + (s.daily_visitors || 0), 0);
   const totalWifi = stats.reduce((sum, s) => sum + (s.campus_wifi || 0), 0);
   const totalSocial = stats.reduce((sum, s) => sum + (s.social_media || 0), 0);
@@ -4324,18 +3834,16 @@ window.markNotificationRead = function(id) {
   const notif = notifications.find(n => n.id === id);
   if (notif) {
     notif.unread = false;
-    syncLocalStorage('notifications');
     renderNotifications();
-  if (appState.isApiConnected) {
-    apiService.request(`/notifications/${id}/read`, { method: 'PATCH' })
-      .catch(error => console.error('Failed to mark notification as read:', error));
+    if (appState.isApiConnected) {
+      apiService.request(`/notifications/${id}/read`, { method: 'PATCH' })
+        .catch(error => console.error('Failed to mark notification as read:', error));
+    }
   }
-}
 };
 
 function clearAllNotifications() {
   notifications.forEach(n => n.unread = false);
-  syncLocalStorage('notifications');
   renderNotifications();
   if (appState.isApiConnected) {
     apiService.request('/notifications/read-all', {
@@ -4495,48 +4003,32 @@ async function handleEventFormSubmit(e) {
     eventData.views = 0;
     eventData.downloads = 0;
 
-    if (appState.isApiConnected) {
-      try {
-        const created = await apiService.request('/events', {
-          method: 'POST',
-          body: JSON.stringify(eventData)
-        });
-        events.push(created);
-      } catch (error) {
-        showDashboardAlert('danger', `Event was not saved: ${error.message}`);
-        return;
-      }
-    } else {
-      const newId = events.length > 0 ? Math.max(...events.map(item => item.id)) + 1 : 1;
-      events.push({ id: newId, ...eventData });
+    try {
+      const created = await apiService.request('/events', {
+        method: 'POST',
+        body: JSON.stringify(eventData)
+      });
+      events.push(created);
+    } catch (error) {
+      showDashboardAlert('danger', `Event was not saved: ${error.message}`);
+      return;
     }
 
-    syncLocalStorage('events');
-    addAuditLog('Created Event', 'N/A', `${eventData.title} (${eventData.status})`);
-    const saveLocation = appState.isApiConnected ? 'database' : 'browser LocalStorage';
-    showDashboardAlert('success', `New event '${eventData.title}' saved to ${saveLocation}.`);
+    showDashboardAlert('success', `New event '${eventData.title}' saved to database.`);
   } else {
     const idx = events.findIndex(item => item.id === activeModalEventId);
     if (idx !== -1) {
-      const beforeStr = `${events[idx].title} (${events[idx].status})`;
-      if (appState.isApiConnected) {
-        try {
-          events[idx] = await apiService.request(`/events/${activeModalEventId}`, {
-            method: 'PUT',
-            body: JSON.stringify(eventData)
-          });
-        } catch (error) {
-          showDashboardAlert('danger', `Event was not updated: ${error.message}`);
-          return;
-        }
-      } else {
-        events[idx] = { ...events[idx], ...eventData };
+      try {
+        events[idx] = await apiService.request(`/events/${activeModalEventId}`, {
+          method: 'PUT',
+          body: JSON.stringify(eventData)
+        });
+      } catch (error) {
+        showDashboardAlert('danger', `Event was not updated: ${error.message}`);
+        return;
       }
-      syncLocalStorage('events');
-      addAuditLog('Updated Event Details', beforeStr, `${eventData.title} (${eventData.status})`);
 
-      const saveLocation = appState.isApiConnected ? 'database' : 'browser LocalStorage';
-      showDashboardAlert('success', `Event '${eventData.title}' configurations saved to ${saveLocation}.`);
+      showDashboardAlert('success', `Event '${eventData.title}' configurations saved to database.`);
     }
   }
 
@@ -4552,19 +4044,14 @@ async function deleteEvent(id) {
     return;
   }
 
-  if (appState.isApiConnected) {
-    try {
-      await apiService.request(`/events/${id}`, { method: 'DELETE' });
-    } catch (error) {
-      showDashboardAlert('danger', `Event was not deleted: ${error.message}`);
-      return;
-    }
+  try {
+    await apiService.request(`/events/${id}`, { method: 'DELETE' });
+  } catch (error) {
+    showDashboardAlert('danger', `Event was not deleted: ${error.message}`);
+    return;
   }
 
   events = events.filter(item => item.id !== id);
-  syncLocalStorage('events');
-  addAuditLog('Deleted Event', `${event.title}`, 'Deleted');
-  
   showDashboardAlert('success', `Event record '${event.title}' has been successfully deleted.`);
   loadDashboardTable();
 }
@@ -4589,16 +4076,6 @@ async function handleLoginSubmit(e) {
 
   errorBox.classList.add('hidden');
 
-  if (!appState.apiStatusKnown) {
-    await apiService.checkHealth();
-  }
-
-  if (!appState.isApiConnected) {
-    errorBox.innerText = 'The portal API is unavailable. Admin sign-in is disabled while offline.';
-    errorBox.classList.remove('hidden');
-    return;
-  }
-
   submitButton.disabled = true;
   submitButton.textContent = 'Signing in...';
   try {
@@ -4610,12 +4087,14 @@ async function handleLoginSubmit(e) {
       throw new Error('The authentication service returned an invalid response.');
     }
 
+    updateBackendStatus(true);
+    appState.apiStatusKnown = true;
     appState.authToken = result.token;
     sessionStorage.setItem('rit_token', result.token);
     const user = result.user;
 
     events = await apiService.request('/events');
-    syncLocalStorage('events');
+    departments = await apiService.request('/departments');
 
     if (user.role === 'super_admin') {
       const remoteUsers = await apiService.request('/auth/users');
@@ -4626,7 +4105,6 @@ async function handleLoginSubmit(e) {
         role: remoteUser.role,
         department_id: remoteUser.departmentId
       }));
-      syncLocalStorage('users');
     }
 
     const visibleEvents = user.role === 'super_admin'
@@ -4636,12 +4114,10 @@ async function handleLoginSubmit(e) {
       visibleEvents.map(event => apiService.request(`/registrations/event/${event.id}`))
     );
     registrations = registrationLists.flat();
-    syncLocalStorage('registrations');
 
     appState.user = user;
     document.getElementById('nav-dashboard').classList.remove('hidden');
     document.getElementById('nav-login').classList.add('hidden');
-    addAuditLog('User Logged In');
     navigateTo('dashboard');
   } catch (error) {
     appState.user = null;
@@ -4655,19 +4131,23 @@ async function handleLoginSubmit(e) {
   }
 }
 
-function handleLogout() {
+async function handleLogout() {
   if (appState.user) {
     addAuditLog('User Logged Out');
   }
-  
+
   appState.user = null;
   appState.authToken = null;
+  users = [];
+  registrations = [];
+  auditLogs = [];
   sessionStorage.removeItem('rit_token');
 
   // Toggle header menus
   document.getElementById('nav-dashboard').classList.add('hidden');
   document.getElementById('nav-login').classList.remove('hidden');
 
+  await apiService.syncAllFromBackend();
   navigateTo('home');
 }
 
@@ -4675,8 +4155,10 @@ function handleLogout() {
 
 document.addEventListener('DOMContentLoaded', () => {
   initializeAccessibleModals();
-  // Sync databases structures
-  initDatabase();
+
+  // Remove any legacy browser-cached demo data
+  ['rit_departments', 'rit_users', 'rit_events', 'rit_registrations', 'rit_audit_logs', 'rit_achievements', 'rit_notifications']
+    .forEach(key => localStorage.removeItem(key));
 
   // Load local theme setting
   const savedTheme = localStorage.getItem('rit_dark_mode');
@@ -4920,6 +4402,16 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       appState.user = user;
+      if (user.role === 'super_admin') {
+        const remoteUsers = await apiService.request('/auth/users');
+        users = remoteUsers.map(remoteUser => ({
+          id: remoteUser.id,
+          username: remoteUser.username,
+          full_name: remoteUser.fullName,
+          role: remoteUser.role,
+          department_id: remoteUser.departmentId
+        }));
+      }
       document.getElementById('nav-dashboard').classList.remove('hidden');
       document.getElementById('nav-login').classList.add('hidden');
     } catch (error) {

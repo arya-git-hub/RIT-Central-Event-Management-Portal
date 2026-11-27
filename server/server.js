@@ -2,8 +2,12 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const morgan = require('morgan');
-require('dotenv').config();
-const prisma = require('./db');
+const dotenv = require('dotenv');
+
+dotenv.config();
+dotenv.config({ path: path.join(__dirname, '.env') });
+
+const { connectDB, mongoose } = require('./db');
 const { apiRateLimiter, loginRateLimiter } = require('./middleware/rateLimit');
 
 const app = express();
@@ -20,42 +24,11 @@ app.post('/api/auth/login', loginRateLimiter);
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-let databaseInitialization;
-async function ensureDatabaseInitialized() {
-  if (!databaseInitialization) {
-    databaseInitialization = (async () => {
-      await prisma.$connect();
-      await prisma.initializeSequences();
-    })();
-  }
-
-  try {
-    await databaseInitialization;
-  } catch (error) {
-    databaseInitialization = null;
-    throw error;
-  }
-}
-
-app.use('/api', (req, res, next) => {
-  if (process.env.DATABASE_CONFIGURATION_ERROR) {
-    return res.status(503).json({ error: process.env.DATABASE_CONFIGURATION_ERROR });
-  }
-  ensureDatabaseInitialized().then(() => next()).catch(next);
-});
-
-// Static uploads folder
-const uploadsPath = path.join(__dirname, 'uploads');
-app.use('/uploads', express.static(uploadsPath));
-
-// Static parent assets folder (for logo, sample images, etc.)
-const parentAssetsPath = path.join(__dirname, '..', 'assets');
-app.use('/assets', express.static(parentAssetsPath));
-
-// Health check endpoint for Frontend Auto-Discovery
+// Health check endpoint (handles its own DB check so it returns clear status)
 app.get('/api/health', async (req, res) => {
   try {
-    await prisma.$runCommandRaw({ ping: 1 });
+    await connectDB();
+    await mongoose.connection.db.admin().ping();
     res.json({
       status: 'ok',
       database: 'MongoDB',
@@ -65,14 +38,35 @@ app.get('/api/health', async (req, res) => {
       timestamp: new Date().toISOString()
     });
   } catch (error) {
-    console.error('MongoDB health check failed:', error);
+    console.error('MongoDB health check failed:', error.message);
     res.status(503).json({
       status: 'error',
       database: 'disconnected',
-      error: 'MongoDB is unavailable.'
+      error: error.message || 'MongoDB is unavailable.'
     });
   }
 });
+
+// Ensure cached MongoDB connection is ready before any other /api route runs
+app.use('/api', async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    console.error('MongoDB connection error:', error.message);
+    res.status(503).json({
+      error: error.message || 'Database connection unavailable.'
+    });
+  }
+});
+
+// Static uploads folder
+const uploadsPath = path.join(__dirname, 'uploads');
+app.use('/uploads', express.static(uploadsPath));
+
+// Static parent assets folder (for logo, sample images, etc.)
+const parentAssetsPath = path.join(__dirname, '..', 'assets');
+app.use('/assets', express.static(parentAssetsPath));
 
 // Mount Routes
 app.use('/api/auth', require('./routes/auth'));
@@ -105,16 +99,16 @@ app.use((err, req, res, next) => {
 if (require.main === module && process.env.NODE_ENV !== 'test') {
   async function startServer() {
     try {
-      await ensureDatabaseInitialized();
+      await connectDB();
       app.listen(PORT, () => {
-        console.log(`================================================================`);
-        console.log(`🚀 RIT Central Event Management Portal - Backend Server Running`);
-        console.log(`📍 REST API URL: http://localhost:${PORT}/api`);
-        console.log(`🏥 Health Check: http://localhost:${PORT}/api/health`);
-        console.log(`================================================================`);
+        console.log('================================================================');
+        console.log('RIT Central Event Management Portal - Backend Server Running');
+        console.log(`REST API URL: http://localhost:${PORT}/api`);
+        console.log(`Health Check: http://localhost:${PORT}/api/health`);
+        console.log('================================================================');
       });
     } catch (error) {
-      console.error('Could not connect to MongoDB. Check DATABASE_URL and Atlas network access.', error);
+      console.error('Could not connect to MongoDB:', error.message);
       process.exit(1);
     }
   }

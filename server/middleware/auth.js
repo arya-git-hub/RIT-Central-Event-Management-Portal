@@ -1,20 +1,24 @@
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET || (process.env.VERCEL ? null : 'local-development-secret');
+function getJwtSecret() {
+  const secret = process.env.JWT_SECRET;
+  return secret && secret.trim() ? secret.trim() : null;
+}
 
 function authenticateToken(req, res, next) {
-  if (!JWT_SECRET) {
+  const secret = getJwtSecret();
+  if (!secret) {
     return res.status(503).json({ error: 'Authentication is unavailable until JWT_SECRET is configured.' });
   }
 
   const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
+  const token = authHeader && authHeader.split(' ')[1];
 
   if (!token) {
     return res.status(401).json({ error: 'Access token required.' });
   }
 
-  jwt.verify(token, JWT_SECRET, (err, user) => {
+  jwt.verify(token, secret, (err, user) => {
     if (err) {
       return res.status(403).json({ error: 'Invalid or expired access token.' });
     }
@@ -38,7 +42,7 @@ function requireDeptAdminOrSuperAdmin(req, res, next) {
 }
 
 module.exports = {
-  JWT_SECRET,
+  getJwtSecret,
   authenticateToken,
   requireSuperAdmin,
   requireDeptAdminOrSuperAdmin

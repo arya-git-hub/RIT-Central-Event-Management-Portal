@@ -1,19 +1,31 @@
 const express = require('express');
 const router = express.Router();
-const prisma = require('../db');
+
+const Department = require('../models/Department');
+const User = require('../models/User');
+const Event = require('../models/Event');
+const Registration = require('../models/Registration');
+const AuditLog = require('../models/AuditLog');
+const Notification = require('../models/Notification');
+const VisitorStat = require('../models/VisitorStat');
 const { authenticateToken, requireSuperAdmin } = require('../middleware/auth');
+
+function serializeField(value) {
+  if (value === undefined || value === null) return null;
+  return typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
 
 // GET /api/backup/export - Export full system snapshot JSON
 router.get('/export', authenticateToken, requireSuperAdmin, async (req, res) => {
   try {
     const [departments, users, events, registrations, auditLogs, notifications, visitorStats] = await Promise.all([
-      prisma.department.findMany(),
-      prisma.user.findMany(),
-      prisma.event.findMany(),
-      prisma.registration.findMany(),
-      prisma.auditLog.findMany({ take: 500 }),
-      prisma.notification.findMany({ take: 100 }),
-      prisma.visitorStat.findMany()
+      Department.find().lean(),
+      User.find().select('-password').lean(),
+      Event.find().lean(),
+      Registration.find().lean(),
+      AuditLog.find().sort({ timestamp: -1 }).limit(500).lean(),
+      Notification.find().sort({ created_at: -1 }).limit(100).lean(),
+      VisitorStat.find().lean()
     ]);
 
     const backupData = {
@@ -44,114 +56,101 @@ router.get('/export', authenticateToken, requireSuperAdmin, async (req, res) => 
 // POST /api/backup/restore - Restore system state from JSON snapshot
 router.post('/restore', authenticateToken, requireSuperAdmin, async (req, res) => {
   try {
-    const { data } = req.body;
-    if (!data || !data.departments || !data.events) {
+    const payload = req.body && req.body.data ? req.body.data : req.body;
+    if (!payload || !Array.isArray(payload.departments) || !Array.isArray(payload.events)) {
       return res.status(400).json({ error: 'Invalid backup file format.' });
     }
 
-    // Restore transactions
-    await prisma.$transaction(async (tx) => {
-      // 1. Clear current records
-      await tx.registration.deleteMany({});
-      await tx.event.deleteMany({});
-      await tx.user.deleteMany({});
-      await tx.department.deleteMany({});
-      await tx.notification.deleteMany({});
+    await Promise.all([
+      Registration.deleteMany({}),
+      Event.deleteMany({}),
+      Department.deleteMany({}),
+      Notification.deleteMany({})
+    ]);
 
-      // 2. Insert departments
-      for (const dept of data.departments) {
-        await tx.department.create({
-          data: {
-            id: dept.id,
-            code: dept.code,
-            name: dept.name,
-            banner_image: dept.banner_image,
-            description: dept.description
-          }
+    const deptIdMap = new Map();
+    for (const dept of payload.departments) {
+      const created = await Department.create({
+        id: dept.id,
+        code: dept.code,
+        name: dept.name,
+        banner_image: dept.banner_image,
+        description: dept.description
+      });
+      deptIdMap.set(created.id, created._id);
+    }
+
+    const eventIdMap = new Map();
+    for (const ev of payload.events) {
+      const deptObjectId = deptIdMap.get(ev.department_id);
+      if (!deptObjectId) continue;
+
+      const created = await Event.create({
+        id: ev.id,
+        title: ev.title,
+        description: ev.description,
+        department: deptObjectId,
+        department_id: ev.department_id,
+        academic_year: ev.academic_year,
+        category: ev.category,
+        fees: ev.fees || 'Free',
+        date: ev.date || ev.event_date,
+        event_date: ev.event_date || ev.date,
+        event_time: ev.event_time || '10:00',
+        venue: ev.venue,
+        registration_deadline: ev.registration_deadline || ev.event_date || ev.date,
+        registration_link: ev.registration_link,
+        payment_qr: ev.payment_qr,
+        faculty_coordinator: ev.faculty_coordinator,
+        student_coordinator: ev.student_coordinator,
+        contact_1: ev.contact_1,
+        contact_2: ev.contact_2,
+        contact_3: ev.contact_3,
+        poster_image: ev.poster_image,
+        brochure_url: ev.brochure_url,
+        video_url: ev.video_url,
+        rules: serializeField(ev.rules),
+        eligibility: ev.eligibility,
+        schedule: serializeField(ev.schedule),
+        sponsors: serializeField(ev.sponsors),
+        winners: serializeField(ev.winners),
+        faqs: serializeField(ev.faqs),
+        status: ev.status || 'Published',
+        views: ev.views || 0,
+        downloads: ev.downloads || 0
+      });
+      eventIdMap.set(created.id, created._id);
+    }
+
+    if (Array.isArray(payload.registrations)) {
+      for (const reg of payload.registrations) {
+        const eventObjectId = eventIdMap.get(reg.event_id);
+        const deptObjectId = deptIdMap.get(reg.department_id) || null;
+        if (!eventObjectId) continue;
+
+        await Registration.create({
+          id: reg.id,
+          event: eventObjectId,
+          event_id: reg.event_id,
+          name: reg.name,
+          email: reg.email,
+          department: deptObjectId,
+          department_id: reg.department_id,
+          ticket_id: reg.ticket_id,
+          paid: Boolean(reg.paid),
+          tx_id: reg.tx_id,
+          checked_in: Boolean(reg.checked_in)
         });
       }
+    }
 
-      // 3. Insert users
-      for (const user of data.users) {
-        await tx.user.create({
-          data: {
-            id: user.id,
-            username: user.username,
-            password: user.password,
-            full_name: user.full_name,
-            role: user.role,
-            department_id: user.department_id
-          }
-        });
-      }
-
-      // 4. Insert events
-      for (const ev of data.events) {
-        await tx.event.create({
-          data: {
-            id: ev.id,
-            title: ev.title,
-            description: ev.description,
-            department_id: ev.department_id,
-            academic_year: ev.academic_year,
-            category: ev.category,
-            fees: ev.fees || 'Free',
-            event_date: ev.event_date,
-            event_time: ev.event_time || '10:00',
-            venue: ev.venue,
-            registration_deadline: ev.registration_deadline || ev.event_date,
-            registration_link: ev.registration_link,
-            payment_qr: ev.payment_qr,
-            faculty_coordinator: ev.faculty_coordinator,
-            student_coordinator: ev.student_coordinator,
-            contact_1: ev.contact_1,
-            contact_2: ev.contact_2,
-            contact_3: ev.contact_3,
-            poster_image: ev.poster_image,
-            brochure_url: ev.brochure_url,
-            video_url: ev.video_url,
-            rules: typeof ev.rules === 'object' ? JSON.stringify(ev.rules) : ev.rules,
-            eligibility: ev.eligibility,
-            schedule: typeof ev.schedule === 'object' ? JSON.stringify(ev.schedule) : ev.schedule,
-            sponsors: typeof ev.sponsors === 'object' ? JSON.stringify(ev.sponsors) : ev.sponsors,
-            winners: typeof ev.winners === 'object' ? JSON.stringify(ev.winners) : ev.winners,
-            faqs: typeof ev.faqs === 'object' ? JSON.stringify(ev.faqs) : ev.faqs,
-            status: ev.status || 'Published',
-            views: ev.views || 0,
-            downloads: ev.downloads || 0
-          }
-        });
-      }
-
-      // 5. Insert registrations if any
-      if (data.registrations && Array.isArray(data.registrations)) {
-        for (const reg of data.registrations) {
-          await tx.registration.create({
-            data: {
-              id: reg.id,
-              event_id: reg.event_id,
-              name: reg.name,
-              email: reg.email,
-              department_id: reg.department_id,
-              ticket_id: reg.ticket_id,
-              paid: Boolean(reg.paid),
-              tx_id: reg.tx_id,
-              checked_in: Boolean(reg.checked_in)
-            }
-          });
-        }
-      }
-    });
-
-    await prisma.auditLog.create({
-      data: {
-        user: req.user.username,
-        department: 'Super Admin',
-        ip: req.ip || '127.0.0.1',
-        env: req.headers['user-agent'] || 'Server',
-        action: 'Database Restored',
-        details: 'Restored system database from JSON backup file'
-      }
+    await AuditLog.create({
+      user: req.user.username,
+      department: 'Super Admin',
+      ip: req.ip || '127.0.0.1',
+      env: req.headers['user-agent'] || 'Server',
+      action: 'Database Restored',
+      details: 'Restored system database from JSON backup file'
     });
 
     res.json({ message: 'Database state successfully restored from snapshot.' });
